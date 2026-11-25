@@ -683,14 +683,29 @@ const roadTex=canvasTex(512,1024,(g,w,h)=>{g.fillStyle='#44454a';g.fillRect(0,0,
   [.17,.37,.63,.83].forEach(u=>{const gr=g.createLinearGradient(u*w-28,0,u*w+28,0);gr.addColorStop(0,'rgba(18,18,22,0)');gr.addColorStop(.5,'rgba(18,18,22,.34)');gr.addColorStop(1,'rgba(18,18,22,0)');g.fillStyle=gr;g.fillRect(u*w-28,0,56,h);});
   for(let i=0;i<12;i++){const x=(Math.random()<.5?.27:.73)*w+(Math.random()-.5)*34,y=Math.random()*h,r=6+Math.random()*18,gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(10,10,12,.32)');gr.addColorStop(1,'rgba(10,10,12,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2);}
   for(let i=0;i<4;i++){let x=Math.random()*w,y=Math.random()*h;g.strokeStyle='rgba(12,12,14,.5)';g.lineWidth=.7+Math.random()*1.2;g.beginPath();g.moveTo(x,y);for(let k=0;k<10;k++){x+=(Math.random()-.5)*26;y+=(Math.random()-.3)*22;g.lineTo(x,y);}g.stroke();}
-  g.fillStyle='#ecebe4';g.fillRect(12,0,8,h);g.fillRect(w-20,0,8,h);g.fillRect(w/2-5,0,10,h*.5);
+  // the lane lines are drawn by the road shader (ROAD_FRAG), so they stay sharp close up
   for(let i=0;i<14000;i++){const v=50+Math.random()*60|0;g.fillStyle='rgba('+v+','+v+','+v+',.3)';g.fillRect(Math.random()*w,Math.random()*h,1.3,1.3);}},true);
 // bump: stone texture, paint sits proud, cracks sink in
 const roadBump=canvasTex(256,512,(g,w,h)=>{g.fillStyle='#808080';g.fillRect(0,0,w,h);for(let i=0;i<30000;i++){const v=90+Math.random()*90|0;g.fillStyle='rgb('+v+','+v+','+v+')';g.fillRect(Math.random()*w,Math.random()*h,1.2,1.2);}
+  if('filter' in g){g.filter='blur(.7px)';g.drawImage(g.canvas,0,0);g.filter='none';}
   g.fillStyle='#b4b4b4';g.fillRect(6,0,4,h);g.fillRect(w-10,0,4,h);g.fillRect(w/2-2.5,0,5,h*.5);},true);
 // puddles: darker green channel = smoother, so these patches turn into mirrors first when wet
 const puddleTex=canvasTex(128,256,g=>{g.fillStyle='rgb(235,235,235)';g.fillRect(0,0,128,256);for(let i=0;i<26;i++){const x=Math.random()*128,y=Math.random()*256,r=6+Math.random()*22,gr=g.createRadialGradient(x,y,1,x,y,r);gr.addColorStop(0,'rgb(150,150,150)');gr.addColorStop(1,'rgba(235,235,235,0)');g.fillStyle=gr;g.beginPath();g.ellipse(x,y,r*.7,r,0,0,7);g.fill();}},true);
 const roadMat=new THREE.MeshStandardMaterial({map:roadTex,bumpMap:roadBump,bumpScale:.18,roughnessMap:puddleTex,roughness:1,metalness:0,envMapIntensity:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+// The road's UVs run 0..1 across its 14 m and one unit per 16 m along it. Edge lines and the dashed centre line are drawn
+// here, smoothed by their size on screen, so they stay sharp up close and fade rather than shimmer far off. Close to the
+// camera the asphalt comes from a softened read of the texture plus a fine, smooth grain, instead of blocky speckle.
+const ROAD_GLSL=['float rh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+  'float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh(i),rh(i+vec2(1,0)),f.x),mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x),f.y);}',
+  'float rband(float x,float c,float hw,float fw){return clamp((hw-abs(x-c))/fw+.5,0.,1.)*min(1.,2.*hw/fw);}',''].join('\n');
+const ROAD_FRAG=['#ifdef USE_MAP','{vec2 ru=vec2((vUv.x-.5)*'+ROAD_W.toFixed(1)+',vUv.y*16.);',
+  '#if __VERSION__>=300','vec2 fw=max(fwidth(ru),vec2(1e-4));','#else','vec2 fw=vec2(max(length(vViewPosition)*.0018,1e-4));','#endif',
+  'float near=1.-smoothstep(.006,.035,max(fw.x,fw.y)),gr=rn(ru*vec2(24.,20.))*.6+rn(ru*vec2(61.,52.)+7.)*.4;',
+  'vec3 col=mix(texture2D(map,vUv).rgb,texture2D(map,vUv,2.).rgb*(.86+.28*gr),near);',
+  'float pt=rband(ru.x,-6.56,.11,fw.x)+rband(ru.x,6.56,.11,fw.x)+rband(ru.x,0.,.135,fw.x)*rband(mod(ru.y,16.),12.,4.,fw.y);',
+  'col=mix(col,vec3(.925,.92,.894)*(.94+.08*gr),clamp(pt,0.,1.)*.96);diffuseColor.rgb*=col;}','#endif'].join('\n');
+roadMat.onBeforeCompile=function(sh){THREE.Material.prototype.onBeforeCompile.call(this,sh);sh.fragmentShader=ROAD_GLSL+sh.fragmentShader.replace('#include <map_fragment>',ROAD_FRAG);};
+roadMat.customProgramCacheKey=()=>'kaido-road';
 {
   const p=[],uv=[],ix=[];
   for(let i=0;i<=NS;i++){const k=i%NS,nx=TZ[k],nz=-TX[k],y=RH[k]+.12,hw=ROAD_W/2;p.push(RX[k]+nx*hw,y,RZ[k]+nz*hw,RX[k]-nx*hw,y,RZ[k]-nz*hw);const v=i*DS/16;uv.push(0,v,1,v);if(i<NS){const a=i*2;ix.push(a,a+1,a+2,a+1,a+3,a+2);}}
@@ -3278,7 +3293,7 @@ function updateWeather(dt){
   W.lightning*=Math.exp(-dt*7);
   if(rain>.8&&Math.random()<dt*.07){W.lightning=1;W.thunderT=R(.6,2.6);}
   if(W.thunderT>0){W.thunderT-=dt;if(W.thunderT<=0)thunder(R(.35,.6));}
-  ATMO_U.atmoWet.value=W.wet;roadMat.roughness=lerp(1,.2,W.wet);roadMat.envMapIntensity=lerp(0,1.15,W.wet);roadMat.color.setScalar(lerp(1,.55,W.wet));terrainMat.color.setScalar(lerp(1.1,.88,W.wet));grassMat.color.setScalar(lerp(1,.8,W.wet));
+  ATMO_U.atmoWet.value=W.wet;roadMat.roughness=lerp(1,.2,W.wet);roadMat.bumpScale=lerp(.18,.06,W.wet);roadMat.envMapIntensity=lerp(0,1.15,W.wet);roadMat.color.setScalar(lerp(1,.55,W.wet));terrainMat.color.setScalar(lerp(1.1,.88,W.wet));grassMat.color.setScalar(lerp(1,.8,W.wet));
   const lab=rain>.75?'Storm':rain>.05?'Rain':W.v>.35?'Cloudy':'Clear';if(lab!==W.label){W.label=lab;$('#wxl').textContent=lab;}
 }
 // rain: streaks around the camera, stretched by the camera's own motion so they rush past at speed
