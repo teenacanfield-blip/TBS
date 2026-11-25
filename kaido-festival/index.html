@@ -1977,6 +1977,7 @@ function updateGlows(){
   for(let i=GLOWCARS.length-1;i>=0;i--){const m=GLOWCARS[i];let o=m.group,vis=true;while(o.parent){if(!o.visible){vis=false;break;}o=o.parent;}
     if(o!==scene){if(++m.gOrphan>600)GLOWCARS.splice(i,1);continue;}m.gOrphan=0;if(!vis||!m.group.visible)continue;
     const wm=m.group.matrixWorld,ex=wm.elements[12]-cp.x,ez=wm.elements[14]-cp.z;if(ex*ex+ez*ez>320*320)continue;
+    m.group.updateWorldMatrix(true,false); // this frame's pose, so the glows don't trail a fast car
     const brake=m===car.mesh&&inp.brake>0&&car.vF>0;if(!lit&&!brake)continue;
     for(const q of m.glow){if(n>=240)break;if(!q.tail&&!lit)continue;GV.copy(q.p).applyMatrix4(wm);GD.set(0,0,q.tail?-1:1).transformDirection(wm);
       const k=q.tail?(brake?1.5+lit*.5:lit*.75):lit*1.15;P[n*3]=GV.x;P[n*3+1]=GV.y;P[n*3+2]=GV.z;Dd[n*3]=GD.x;Dd[n*3+1]=GD.y;Dd[n*3+2]=GD.z;
