@@ -8,11 +8,13 @@
  *   Claude-hosted copy  the artifact `room` (everyone with the game open right
  *                       now) and `db` (each player's own friends and record).
  *                       Only people the owner has invited can connect.
- *   The website         the site's own Supabase project, the same one the hub's
- *                       accounts, reviews and ladder use: realtime channels for
- *                       the lobby and matches, tables for friends and results.
- *                       Off until ONLINE-SETUP.md is done; players must be
- *                       signed in with the hub's Player button.
+ *   The website         peer to peer through the public PeerJS server, the way
+ *                       Floodlight and The 13 Dynasties play online: nothing to
+ *                       set up. Random matches meet at a few well-known meeting
+ *                       points; friends find each other by friend code.
+ *   The website, with   the site's own Supabase project (ONLINE-SETUP.md), once
+ *   accounts            it is set up and the player is signed in: friends and
+ *                       results are kept with the account.
  *
  * A channel is the same shape on both: set(state) publishes your latest state,
  * peers() lists everyone's latest state, onChange(fn), leave(). Everything a
@@ -191,6 +193,207 @@ async function siteBackend() {
   };
 }
 
+/* ---------------------------------------- backend: peer to peer (website) */
+
+const PEER_SRC = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+const PRE = 'tbs-tunnelvolley-';
+const CODE_ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
+const SLOTS = 6;
+const codeOk = (c) => typeof c === 'string' && /^[a-z0-9]{8}$/.test(c);
+const newCode = () => Array.from({ length: 8 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function loadScript(src) {
+  return new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.append(el); });
+}
+// A Peer that is open, or the reason it could not open ('unavailable-id' when taken).
+function openPeer(id) {
+  return new Promise((res, rej) => {
+    let opened = false;
+    const p = new window.Peer(id, { debug: 0 });
+    const t = setTimeout(() => { if (!opened) { try { p.destroy(); } catch (e) { /* gone */ } rej('timeout'); } }, 12000);
+    p.on('open', () => { opened = true; clearTimeout(t); res(p); });
+    p.on('error', (e) => { if (opened) return; clearTimeout(t); try { p.destroy(); } catch (x) { /* gone */ } rej((e && e.type) || 'error'); });
+  });
+}
+
+async function p2pBackend(note) {
+  if (!window.Peer) { try { await loadScript(PEER_SRC); } catch (e) { return { error: 'Could not load online play. Check your internet connection.' }; } }
+  if (!window.Peer) return { error: 'Online play is not available in this browser.' };
+  let code = null;
+  try { code = localStorage.getItem('tunnelVolley.code'); } catch (e) { /* storage off */ }
+  if (!codeOk(code)) { code = newCode(); try { localStorage.setItem('tunnelVolley.code', code); } catch (e) { /* storage off */ } }
+  let home;
+  try { home = await openPeer(PRE + 'u-' + code); } catch (e) {
+    // Already open in another tab: this tab plays too, it just cannot be found by code.
+    if (e !== 'unavailable-id') return { error: 'Could not reach the online service. Try again in a minute.' };
+    try { home = await openPeer(PRE + 'u-' + code + '-' + Math.random().toString(36).slice(2, 6)); } catch (e2) { return { error: 'Could not reach the online service. Try again in a minute.' }; }
+  }
+  return makeP2P(home, code, note);
+}
+
+function makeP2P(home, uid, note) {
+  const links = new Map();     // their code -> { conn, s, seen, rooms }
+  const fns = new Set();
+  const fire = () => fns.forEach((f) => f());
+  const tried = new Map();
+  let mine = {}, last = 0, timer = 0, friends = [];
+
+  // A link to another player: their lobby state comes over it, and matches run on it.
+  function wire(conn, known) {
+    let who = known || null;
+    conn.on('open', () => conn.send({ t: 'hi', uid, s: mine }));
+    conn.on('data', (m) => {
+      if (!m || typeof m !== 'object') return;
+      if ((m.t === 'hi' || m.t === 'lobby') && okUid(m.uid) && m.uid !== uid) {
+        if (who && who !== m.uid) return;
+        who = m.uid;
+        const L = links.get(who) || { rooms: new Map() };
+        L.conn = conn; L.s = m.s && typeof m.s === 'object' ? m.s : {}; L.seen = Date.now();
+        links.set(who, L);
+        if (m.t === 'hi' && !m.re) conn.send({ t: 'hi', re: 1, uid, s: mine });
+        fire();
+      } else if (m.t === 'm' && who) {
+        const L = links.get(who), h = L && L.rooms.get(m.rm);
+        if (h) h(m.s);
+      }
+    });
+    conn.on('close', () => { const L = who && links.get(who); if (L && L.conn === conn) { links.delete(who); fire(); } });
+    conn.on('error', () => { /* they went away */ });
+  }
+  home.on('connection', (conn) => wire(conn));
+  home.on('error', () => { /* a friend who is offline: nothing to do */ });
+  home.on('disconnected', () => { try { home.reconnect(); } catch (e) { /* retried below */ } });
+  function reach() {
+    const now = Date.now();
+    for (const f of friends.slice(0, 25)) {
+      if (links.has(f) || now - (tried.get(f) || 0) < 25000) continue;
+      tried.set(f, now);
+      const c = home.connect(PRE + 'u-' + f, { reliable: true });
+      wire(c, f);
+      setTimeout(() => { if (!c.open) { try { c.close(); } catch (e) { /* gone */ } } }, 9000);
+    }
+  }
+  setInterval(reach, 5000);
+  function push() {
+    timer = 0; last = performance.now();
+    for (const L of links.values()) if (L.conn && L.conn.open) L.conn.send({ t: 'lobby', uid, s: mine });
+  }
+  const lobby = {
+    set(patch) {
+      mine = { ...mine, ...patch };
+      for (const k in patch) if (patch[k] === null) delete mine[k];
+      const w = 300 - (performance.now() - last);
+      if (w <= 0) push(); else if (!timer) timer = setTimeout(push, w);
+    },
+    peers() {
+      const out = [{ key: uid, uid, s: mine, me: true, mine: true, alive: true }];
+      for (const [u, L] of links) if (L.s) out.push({ key: u, uid: u, s: L.s, me: false, mine: false, alive: !!(L.conn && L.conn.open) });
+      return out;
+    },
+    onChange(f) { fns.add(f); return () => fns.delete(f); },
+    leave() {},
+    connected: () => !home.disconnected,
+  };
+
+  // A match runs over the link to that player: each side's latest state,
+  // about ten times a second, resent every second, shots at once.
+  function join(rm, opp) {
+    const L = opp && links.get(opp.uid);
+    if (!L || !L.conn) return Promise.reject(new Error('not linked'));
+    let theirs = {}, seen = 0, mineM = {}, lastSend = 0, t = 0;
+    L.rooms.set(rm, (x) => { if (x && typeof x === 'object') { theirs = x; seen = Date.now(); } });
+    const send = () => { t = 0; lastSend = performance.now(); if (L.conn.open) L.conn.send({ t: 'm', rm, s: mineM }); };
+    const keep = setInterval(send, 1000);
+    return Promise.resolve({
+      set(patch) {
+        const urgent = patch.ev && (!mineM.ev || patch.ev.n !== mineM.ev.n);
+        mineM = { ...mineM, ...patch };
+        const w = 100 - (performance.now() - lastSend);
+        if (w <= 0 || urgent) { clearTimeout(t); send(); } else if (!t) t = setTimeout(send, w);
+      },
+      peers() {
+        const out = [{ key: uid, uid, s: mineM, me: true, mine: true, alive: true }];
+        if (seen) out.push({ key: opp.uid, uid: opp.uid, s: theirs, me: false, mine: false, alive: L.conn.open && Date.now() - seen < 5000 });
+        return out;
+      },
+      onChange() { return () => {}; },
+      leave() {
+        clearInterval(keep); clearTimeout(t); L.rooms.delete(rm);
+        if (L.temp) setTimeout(() => { try { L.conn.close(); } catch (e) { /* gone */ } if (L.slot) { try { L.slot.destroy(); } catch (e) { /* gone */ } } if (links.get(opp.uid) === L) links.delete(opp.uid); fire(); }, 600);
+      },
+      connected: () => L.conn.open,
+    });
+  }
+
+  // Random matches. There is no list of strangers to pick from, so players
+  // meet at a few well-known meeting points per game: someone waiting holds
+  // one, someone looking tries each in turn and takes a free one if nobody is
+  // there, and a waiter keeps checking the points below its own so two
+  // waiters find each other.
+  let search = null;
+  async function findRandom(gm, onFound) {
+    cancelRandom();
+    const me = search = { on: true, slot: null, slotK: SLOTS, taken: false };
+    const tag = PRE + 'q-' + gm + '-';
+    function found(g, side) {
+      const L = { conn: g.conn, s: g.s, seen: Date.now(), rooms: new Map(), temp: true, slot: g.slot || null };
+      links.set(g.uid, L);
+      g.conn.on('data', (m) => { if (m && m.t === 'm') { const h = L.rooms.get(m.rm); if (h) h(m.s); } });
+      g.conn.on('close', () => { if (links.get(g.uid) === L) { links.delete(g.uid); fire(); } });
+      onFound({ uid: g.uid, s: g.s, side });
+    }
+    const tryJoin = (k) => new Promise((res) => {
+      const c = home.connect(tag + k, { reliable: true });
+      let done = false;
+      const fin = (v) => { if (done) return; done = true; clearTimeout(to); if (!v) { try { c.close(); } catch (e) { /* gone */ } } res(v); };
+      const to = setTimeout(() => fin(null), 3500);
+      c.on('open', () => c.send({ t: 'join', uid, s: mine }));
+      c.on('data', (m) => { if (m && m.t === 'ok' && okUid(m.uid) && m.uid !== uid) fin({ conn: c, uid: m.uid, s: m.s || {} }); else if (m && m.t === 'busy') fin(null); });
+      c.on('error', () => fin(null));
+      c.on('close', () => fin(null));
+    });
+    while (me.on) {
+      for (let k = 0; k < Math.min(SLOTS, me.slotK) && me.on; k++) {
+        const got = await tryJoin(k);
+        if (!got) continue;
+        if (!me.on) { try { got.conn.close(); } catch (e) { /* gone */ } return; }
+        me.on = false; me.taken = true;
+        if (me.slot) { try { me.slot.destroy(); } catch (e) { /* gone */ } }
+        return found(got, 1);
+      }
+      if (!me.on) return;
+      for (let k = 0; k < SLOTS && me.on && !me.slot; k++) {
+        try {
+          const p = await openPeer(tag + k);
+          if (!me.on) { p.destroy(); return; }
+          me.slot = p; me.slotK = k;
+          p.on('connection', (c) => {
+            c.on('data', (m) => {
+              if (!m || m.t !== 'join' || !okUid(m.uid) || m.uid === uid) return;
+              if (!me.on || me.taken) { c.send({ t: 'busy' }); return; }
+              me.on = false; me.taken = true;
+              c.send({ t: 'ok', uid, s: mine });
+              found({ conn: c, uid: m.uid, s: m.s || {}, slot: p }, 0);
+            });
+          });
+        } catch (e) { /* that point is taken: try the next */ }
+      }
+      for (let i = 0; i < 16 && me.on; i++) await wait(500);
+    }
+  }
+  function cancelRandom() {
+    if (!search) return;
+    search.on = false;
+    if (search.slot && !search.taken) { try { search.slot.destroy(); } catch (e) { /* gone */ } }
+    search = null;
+  }
+
+  return {
+    kind: 'p2p', uid, code: uid, nameFixed: false, note, lobby, join, findRandom, cancelRandom,
+    watch(list) { friends = list.filter(codeOk); reach(); },
+  };
+}
+
 function localStore() {
   try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; }
 }
@@ -205,6 +408,10 @@ const Online = (() => {
   const dismissed = new Set();
 
   const myName = () => (be && be.nameFixed ? be.name : clean(data.name)) || 'Player';
+  const GMS = ['pong', 'tennis'], MAPIDS = ['neon', 'ocean', 'volcano', 'space'];
+  const prefs = () => { const p = (hooks.prefs && hooks.prefs()) || {}; return { gm: GMS.includes(p.gm) ? p.gm : 'pong', map: MAPIDS.includes(p.map) ? p.map : 'neon' }; };
+  const okGm = (g) => (GMS.includes(g) ? g : 'pong'), okMap = (m) => (MAPIDS.includes(m) ? m : 'neon');
+  const frUids = (s) => (Array.isArray(s.frn) ? s.frn.filter((x) => Array.isArray(x) && okUid(x[0])).map((x) => x[0]) : Array.isArray(s.fr) ? s.fr.filter(okUid) : []);
   const friendSet = () => new Set(data.friends.map((f) => f.uid));
   const isFriend = (uid) => data.friends.some((f) => f.uid === uid);
   const others = () => (ready ? be.lobby.peers().filter((p) => !p.me && !p.mine && p.uid && p.s && p.s.v === 1) : []);
@@ -221,6 +428,7 @@ const Online = (() => {
     data.friends = data.friends.slice(0, 200);
     data.recent = data.recent.slice(0, 20);
     saveLocal();
+    if (be && be.watch) be.watch(data.friends.map((f) => f.uid));
     if (be && be.kind === 'claude' && loaded) be.save({ name: data.name, skin: data.skin, share: data.share, friends: data.friends, recent: data.recent, w: data.w, l: data.l });
   }
   function merge(d) {
@@ -249,11 +457,12 @@ const Online = (() => {
 
   function publish() {
     if (!ready) return;
+    const pf = prefs();
     be.lobby.set({
-      v: 1, uid: be.uid, name: myName(), skin: data.skin, st, qs,
+      v: 1, uid: be.uid, name: myName(), skin: data.skin, st, qs, gm: pf.gm, map: pf.map,
       w: data.w, l: data.l,
-      fr: data.share ? data.friends.slice(0, 30).map((f) => f.uid) : null,
-      ch: out ? { to: out.uid, rm: out.rm } : null,
+      frn: data.share ? data.friends.slice(0, 20).map((f) => [f.uid, f.name]) : null,
+      ch: out ? { to: out.uid, rm: out.rm, gm: out.gm, map: out.map } : null,
       re: reply,
       mt,
     });
@@ -264,8 +473,17 @@ const Online = (() => {
     if (!ready || st === 'playing') return;
     out = null; st = 'queue'; qs = Date.now();
     publish(); render();
+    if (be.findRandom) {
+      const pf = prefs();
+      be.findRandom(pf.gm, (g) => {
+        // The player who was waiting plays from the near end, on their map.
+        const map = g.side === 0 ? pf.map : okMap(g.s.map);
+        begin({ rm: 'tv-r', side: g.side, opp: { uid: g.uid, name: clean(g.s.name, 20) || 'Player', skin: skinOf(g.s) }, kind: 'random', gm: pf.gm, map });
+      });
+    }
   }
   function cancel() {
+    if (be && be.cancelRandom) be.cancelRandom();
     if (st === 'queue' || st === 'wait') { st = 'idle'; out = null; publish(); render(); }
   }
   const myKey = () => { const m = be.lobby.peers().find((p) => p.me); return m ? m.key : ''; };
@@ -275,10 +493,11 @@ const Online = (() => {
     for (const p of others()) {
       const t = p.s.mt;
       if (t && t.vs === mk && (t.side === 0 || t.side === 1) && typeof t.rm === 'string' && /^tv-[a-z0-9]{1,14}-[a-z0-9]{1,14}$/.test(t.rm)) {
-        return begin({ rm: t.rm, side: 1 - t.side, opp: oppFrom(p), kind: 'random' });
+        return begin({ rm: t.rm, side: 1 - t.side, opp: oppFrom(p), kind: 'random', gm: okGm(t.gm), map: okMap(t.map) });
       }
     }
-    const q = be.lobby.peers().filter((p) => p.s && p.s.v === 1 && p.s.st === 'queue' && (p.me || (!p.mine && p.uid)));
+    const gm = prefs().gm;
+    const q = be.lobby.peers().filter((p) => p.s && p.s.v === 1 && p.s.st === 'queue' && okGm(p.s.gm) === gm && (p.me || (!p.mine && p.uid)));
     q.sort((a, b) => ((+a.s.qs || 0) - (+b.s.qs || 0)) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
     const i = q.findIndex((p) => p.me);
     if (i < 0) return;
@@ -290,15 +509,17 @@ const Online = (() => {
     const rm = 'tv-' + keyify(a.key) + '-' + keyify(b.key), side = a.me ? 0 : 1;
     // Say who this match is with, so your partner follows even if they had
     // not got round to pairing up yet.
-    mt = { rm, vs: partner.key, side };
-    begin({ rm, side, opp: oppFrom(partner), kind: 'random' });
+    const map = okMap(a.me ? prefs().map : a.s.map);
+    mt = { rm, vs: partner.key, side, gm, map };
+    begin({ rm, side, opp: oppFrom(partner), kind: 'random', gm, map });
   }
   const oppFrom = (p) => ({ uid: p.uid, name: clean(p.s.name, 20) || 'Player', skin: skinOf(p.s) });
 
   function challenge(uid) {
     const p = onlineByUid().get(uid);
     if (!p || !ready || st === 'playing') return;
-    out = { uid, rm: 'tv-c-' + keyify(be.uid).slice(0, 8) + Math.random().toString(36).slice(2, 8), t: Date.now(), name: clean(p.s.name, 20) || 'Player' };
+    const pf = prefs();
+    out = { uid, rm: 'tv-c-' + keyify(be.uid).slice(0, 8) + Math.random().toString(36).slice(2, 8), t: Date.now(), name: clean(p.s.name, 20) || 'Player', gm: pf.gm, map: pf.map };
     st = 'wait';
     publish(); render();
   }
@@ -310,7 +531,7 @@ const Online = (() => {
     dismissed.add(inv.rm);
     reply = { rm: inv.rm, a: yes ? 1 : 0 };
     publish();
-    if (yes) begin({ rm: inv.rm, side: 1, opp: inv.opp, kind: 'friend' });
+    if (yes) begin({ rm: inv.rm, side: 1, opp: inv.opp, kind: 'friend', gm: inv.gm, map: inv.map });
   }
 
   async function begin(m) {
@@ -319,7 +540,7 @@ const Online = (() => {
     st = 'playing'; out = null;
     publish(); render();
     let chan;
-    try { chan = await be.join(m.rm); } catch (e) { pending = null; st = 'idle'; publish(); note('Could not open the match. Try again.'); render(); return; }
+    try { chan = await be.join(m.rm, m.opp); } catch (e) { pending = null; st = 'idle'; publish(); note('Could not open the match. Try again.'); render(); return; }
     hide();
     hooks.startMatch({ ...m, chan, me: { uid: be.uid, name: myName(), skin: data.skin } });
   }
@@ -340,7 +561,7 @@ const Online = (() => {
   }
   function matchAborted(m) {
     pending = null; reply = null; mt = null;
-    if (m && m.kind === 'random') { st = 'queue'; qs = Date.now(); note('That opponent did not connect. Still looking…'); }
+    if (m && m.kind === 'random') { note('That opponent did not connect. Still looking…'); publish(); open(); find(); return; }
     else { st = 'idle'; note('The match did not start.'); }
     publish(); open();
   }
@@ -380,11 +601,13 @@ const Online = (() => {
     const known = new Map();
     for (const p of on.values()) known.set(p.uid, clean(p.s.name, 20) || 'Player');
     for (const r of data.recent) if (!known.has(r.uid)) known.set(r.uid, r.name);
+    for (const p of on.values()) if (Array.isArray(p.s.frn)) for (const x of p.s.frn) if (Array.isArray(x) && okUid(x[0]) && !known.has(x[0])) known.set(x[0], clean(x[1], 20) || 'Player');
     const mutual = new Map();
     const link = (u, f) => { if (!mutual.has(u)) mutual.set(u, new Set()); mutual.get(u).add(f); };
     for (const p of on.values()) {
-      if (!Array.isArray(p.s.fr)) continue;
-      for (const u of p.s.fr) {
+      const list = frUids(p.s);
+      if (!list.length) continue;
+      for (const u of list) {
         if (fr.has(u)) link(p.uid, u);                       // they are friends with your friend
         if (fr.has(p.uid) && known.has(u)) link(u, p.uid);   // your friend is friends with them
       }
@@ -395,7 +618,7 @@ const Online = (() => {
     }
     for (const p of on.values()) {
       const s = p.s, nm = clean(s.name, 20) || 'Player';
-      if (Array.isArray(s.fr) && s.fr.includes(be.uid)) add(p.uid, nm, 6, 'Added you as a friend');
+      if (frUids(s).includes(be.uid)) add(p.uid, nm, 6, 'Added you as a friend');
       const g2 = int(s.w, 0, 1e6) + int(s.l, 0, 1e6);
       if (games >= 3 && g2 >= 3 && Math.abs(data.w / games - int(s.w, 0, 1e6) / g2) < 0.15) add(p.uid, nm, 1, 'Similar win rate');
       add(p.uid, nm, 1, 'Online now');
@@ -413,17 +636,25 @@ const Online = (() => {
       const s = p.s;
       // Someone challenging you.
       if (s.ch && s.ch.to === me && typeof s.ch.rm === 'string' && /^tv-c-[a-z0-9]{6,20}$/.test(s.ch.rm) && !dismissed.has(s.ch.rm) && !invite && st !== 'playing') {
-        invite = { rm: s.ch.rm, opp: oppFrom(p), uid: p.uid };
+        invite = { rm: s.ch.rm, opp: oppFrom(p), uid: p.uid, gm: okGm(s.ch.gm), map: okMap(s.ch.map) };
         $('invName').textContent = clean(s.name, 20) || 'Someone';
+        $('invWhat').textContent = `${invite.gm === 'tennis' ? 'Tennis' : 'Pong'} on ${invite.map[0].toUpperCase() + invite.map.slice(1)}`;
         $('invite').hidden = false;
         Sound && Sound();
       }
       // Your challenge being answered.
       if (out && p.uid === out.uid && s.re && s.re.rm === out.rm) {
-        if (s.re.a === 1) { const o = out; begin({ rm: o.rm, side: 0, opp: oppFrom(p), kind: 'friend' }); }
+        if (s.re.a === 1) { const o = out; begin({ rm: o.rm, side: 0, opp: oppFrom(p), kind: 'friend', gm: o.gm, map: o.map }); }
         else { note(`${out.name} said not now.`); out = null; st = 'idle'; publish(); }
       }
     }
+    // Friends' names as they now go by.
+    let renamed = false;
+    for (const p of others()) {
+      const f = data.friends.find((x) => x.uid === p.uid), nm = clean(p.s.name, 20);
+      if (f && nm && nm !== f.name) { f.name = nm; renamed = true; }
+    }
+    if (renamed) { save(); publish(); }
     // A challenge that has been withdrawn.
     if (invite && !others().some((p) => p.uid === invite.uid && p.s.ch && p.s.ch.rm === invite.rm)) { invite = null; $('invite').hidden = true; }
     queueRender();
@@ -431,7 +662,7 @@ const Online = (() => {
   let Sound = null;
   function tick() {
     if (!ready) return;
-    if (st === 'queue' && !pending) tryPair();
+    if (st === 'queue' && !pending && !be.findRandom) tryPair();
     if (out && Date.now() - out.t > 30000) { note(`${out.name} did not answer.`); out = null; st = 'idle'; publish(); render(); }
     if (st === 'queue') { const s = Math.floor((Date.now() - qs) / 1000); $('onQt').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
   }
@@ -485,7 +716,15 @@ const Online = (() => {
     }
     body.hidden = false;
     const on = onlineByUid();
-    status.textContent = on.size ? `${on.size} other ${on.size === 1 ? 'player' : 'players'} online` : 'Nobody else is online right now. Challenge a friend, or wait in the queue.';
+    const p2p = be.kind === 'p2p';
+    status.textContent = on.size
+      ? `${on.size} ${p2p ? 'of your friends' : 'other ' + (on.size === 1 ? 'player' : 'players')} online`
+      : p2p ? 'None of your friends are online right now. Find a random match, or add friends by code.' : 'Nobody else is online right now. Challenge a friend, or wait in the queue.';
+    if (be.note) status.textContent += ' ' + be.note;
+    const pf = prefs();
+    $('onGame').textContent = `You'll play ${pf.gm === 'tennis' ? 'Tennis' : 'Pong'} on the ${pf.map[0].toUpperCase() + pf.map.slice(1)} map. Change it on the front screen.`;
+    $('onCode').hidden = !p2p;
+    if (p2p) $('onMyCode').textContent = be.code.toUpperCase().replace(/(....)(....)/, '$1-$2');
     $('onName').textContent = myName();
     $('onRename').hidden = !!be.nameFixed;
     $('onRecord').textContent = `${data.w} ${data.w === 1 ? 'win' : 'wins'} · ${data.l} ${data.l === 1 ? 'loss' : 'losses'} online`;
@@ -506,7 +745,7 @@ const Online = (() => {
       for (const f of sorted) {
         const p = on.get(f.uid), s = statusOf(p);
         const nm = p ? clean(p.s.name, 20) || f.name : f.name;
-        const back = p && Array.isArray(p.s.fr) && p.s.fr.includes(be.uid) ? ' · Friends both ways' : f.mutual ? ' · Friends both ways' : '';
+        const back = (p && frUids(p.s).includes(be.uid)) || f.mutual ? ' · Friends both ways' : '';
         list.append(row(nm, s.text + back, s.dot, [
           canChallenge(p) ? btn('Challenge', 'primary', () => challenge(f.uid)) : null,
           btn('Remove', 'ghost', () => removeFriend(f.uid)),
@@ -549,7 +788,16 @@ const Online = (() => {
   function hide() { $('online').hidden = true; }
 
   async function connect() {
-    try { be = (await claudeBackend()) || (await siteBackend()); } catch (e) { be = null; }
+    try {
+      be = await claudeBackend();
+      if (!be) {
+        // The website: accounts if they are set up and you are signed in,
+        // otherwise peer to peer as a guest.
+        const site = await siteBackend();
+        if (site && !site.error) be = site;
+        else be = await p2pBackend(site && site.error === 'signin' ? 'Playing as a guest. Sign in with the Player button to keep your friends on your account.' : '');
+      }
+    } catch (e) { be = null; }
     if (!be) { err = 'off'; render(); return; }
     if (be.error) { err = be.error; be = null; render(); return; }
     if (be.kind === 'claude') {
@@ -562,6 +810,7 @@ const Online = (() => {
     publish();
     if (be.kind === 'site') refreshSite();
     else if (loaded) save();
+    if (be.watch) be.watch(data.friends.map((f) => f.uid));
     setInterval(tick, 500);
     render();
   }
@@ -578,6 +827,17 @@ const Online = (() => {
     $('invNo').addEventListener('click', () => answer(false));
     $('onShare').addEventListener('change', (e) => { data.share = e.target.checked; save(); publish(); });
     for (const b of document.querySelectorAll('#onTabs button')) b.addEventListener('click', () => { tab = b.dataset.tab; render(); });
+    const addCode = () => {
+      const c = $('onCodeIn').value.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (!be || be.kind !== 'p2p') return;
+      if (c.length !== 8) { note('A friend code is 8 letters and numbers, like ABCD-2345.'); return; }
+      if (c === be.uid) { note('That is your own code.'); return; }
+      $('onCodeIn').value = '';
+      addFriend(c, 'Friend ' + c.slice(0, 4).toUpperCase());
+      note('Added. They will show up here whenever they have the game open.');
+    };
+    $('onCodeAdd').addEventListener('click', addCode);
+    $('onCodeIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') addCode(); e.stopPropagation(); });
     $('onRename').addEventListener('click', () => {
       $('onNameEdit').hidden = false; $('onNameIn').value = data.name; $('onNameIn').focus();
     });

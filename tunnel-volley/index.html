@@ -26,6 +26,12 @@ body.menu .hud,body.menu #tools,body.menu #hint{display:none!important}
 body:not(.arcade) #hud{display:none}
 body:not(.versus):not(.online) #vsHud{display:none}
 body.online #vsLine{display:none}
+body.arcade.tennis #hud{display:none}
+body.arcade.tennis #vsHud{display:block!important}
+body.arcade.tennis #vsLine{display:none}
+.vsbox em{display:none;font-style:normal;font-size:12px;font-weight:800;letter-spacing:.16em;color:var(--mute);margin-top:2px}
+body.tennis .vsbox em{display:block}
+#tRound{position:absolute;left:50%;top:calc(76px + env(safe-area-inset-top,0px));transform:translateX(-50%);font-size:12px;font-weight:800;letter-spacing:.22em;color:var(--gold);text-shadow:0 2px 6px #000;white-space:nowrap}
 .hbox{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:3px;text-shadow:0 2px 8px #000}
 .hbox small,.lab{font-size:11px;letter-spacing:.24em;color:var(--mute);font-weight:700}
 #hudL{left:calc(18px + env(safe-area-inset-left,0px))}
@@ -104,6 +110,21 @@ h2{margin:0;font-family:var(--display);font-style:italic;font-size:clamp(34px,7v
 @media (max-width:560px){#hudR{right:auto;left:calc(18px + env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));align-items:flex-start}#hScore{font-size:30px}.hbox small,.lab{font-size:10px}#hLevel{font-size:17px}.pips i{width:13px;height:9px}}
 @media (max-height:520px){.panel{gap:10px}h1.logo{font-size:clamp(44px,9vw,80px)}.sub{font-size:13px}.keys{display:none}}
 
+/* ---- game and map pickers */
+.pick{display:flex;flex-direction:column;gap:6px}
+.pick>span{font-size:12px;color:var(--mute);font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.segs{display:flex;gap:6px;flex-wrap:wrap}
+.seg{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:800;display:flex;align-items:center;gap:8px}
+.seg i{width:16px;height:16px;border-radius:50%;display:block;border:1px solid rgba(255,255,255,.4)}
+.seg.on{background:var(--paper);color:#04121a;border-color:var(--paper)}
+.seg:hover,.seg.pad-focus{border-color:var(--cyan)}
+#gms .seg{font-size:16px;padding:9px 18px}
+#mapNote{font-size:12.5px;color:var(--mute)}
+
+.codebox{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px}
+.codebox b{font-family:var(--display);letter-spacing:.12em;color:var(--gold);margin-left:6px}
+.codebox input{font:inherit;font-size:16px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--paper);width:9em;text-transform:uppercase}
+
 /* ---- your hand */
 .handrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .handrow>span{font-size:13px;color:var(--mute);font-weight:700}
@@ -150,7 +171,7 @@ h2{margin:0;font-family:var(--display);font-style:italic;font-size:clamp(34px,7v
 #invite b{color:var(--gold)}
 @media (max-width:560px){.orow{flex-wrap:wrap}.obtns{width:100%;justify-content:flex-end}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","./hand.js":"./hand.js?v=3","./maps.js":"./maps.js?v=3"}}</script>
 </head>
 <body class="menu">
 <canvas id="c"></canvas>
@@ -164,8 +185,9 @@ h2{margin:0;font-family:var(--display);font-style:italic;font-size:clamp(34px,7v
 </div>
 <div id="vsHud" class="hud">
   <div id="vsLine"></div>
-  <div id="vs0" class="vsbox p1"><small>PLAYER 1</small><b>0</b></div>
-  <div id="vs1" class="vsbox p2"><small>PLAYER 2</small><b>0</b></div>
+  <div id="vs0" class="vsbox p1"><small>PLAYER 1</small><b>0</b><em>GAMES 0</em></div>
+  <div id="vs1" class="vsbox p2"><small>PLAYER 2</small><b>0</b><em>GAMES 0</em></div>
+  <div id="tRound"></div>
 </div>
 <div id="tools">
   <button id="bSound" class="tool" aria-label="Sound on or off" title="Sound (M)">&#9835;</button>
@@ -177,9 +199,11 @@ h2{margin:0;font-family:var(--display);font-style:italic;font-size:clamp(34px,7v
 
 <section id="menu" class="screen">
   <div class="panel">
-    <div class="kicker">3D paddle ball, first person</div>
+    <div class="kicker">Pong and tennis, first person</div>
     <h1 class="logo">TUNNEL<span>VOLLEY</span></h1>
-    <p class="sub">Your hand is the paddle. Slap the ball down a neon tunnel and make the other end miss. Move your hand as you hit and the ball curves.</p>
+    <p class="sub">Your own hand plays. Slap the ball down a tunnel in Pong, or take a racket on court in Tennis. Move your hand as you hit to curve the ball.</p>
+    <div class="pick"><span>Game</span><div class="segs" id="gms"><button class="seg" data-gm="pong">Pong</button><button class="seg" data-gm="tennis">Tennis</button></div></div>
+    <div class="pick"><span>Map</span><div class="segs" id="maps"></div><div id="mapNote"></div></div>
     <div class="modes">
       <button class="btn big" id="bArcade"><b>Arcade</b><span>1 player against the robot, level by level.</span></button>
       <button class="btn big" id="bVersus"><b>Split screen</b><span>2 players on one screen. First to 7.</span></button>
@@ -200,6 +224,11 @@ h2{margin:0;font-family:var(--display);font-style:italic;font-size:clamp(34px,7v
         <div><b id="onName"></b><button class="link" id="onRename">Change name</button><p class="fine" id="onRecord"></p></div>
         <div id="onNameEdit" hidden><input id="onNameIn" maxlength="16" aria-label="Your name online"><button class="btn small primary" id="onNameOk">Save</button></div>
       </div>
+      <p class="fine" id="onGame"></p>
+      <div id="onCode" class="codebox" hidden>
+        <div>Your friend code <b id="onMyCode"></b></div>
+        <div class="row"><input id="onCodeIn" maxlength="9" placeholder="Friend's code" aria-label="Add a friend by their code" autocomplete="off" spellcheck="false"><button class="btn small" id="onCodeAdd">Add friend</button></div>
+      </div>
       <button class="btn primary big1" id="onFind">Find a random match</button>
       <div class="qbox" id="onQueue" hidden>
         <div class="row between"><span>Looking for an opponent… <b id="onQt">0:00</b></span><button class="btn small" id="onCancel">Cancel</button></div>
@@ -216,7 +245,7 @@ h2{margin:0;font-family:var(--display);font-style:italic;font-size:clamp(34px,7v
 </section>
 
 <div id="invite" hidden>
-  <p><b id="invName"></b> challenges you to a match</p>
+  <p><b id="invName"></b> challenges you to <span id="invWhat">a match</span></p>
   <div class="row"><button class="btn primary" id="invYes">Accept</button><button class="btn" id="invNo">Not now</button></div>
 </div>
 <div id="onNote" role="status"></div>
@@ -250,11 +279,14 @@ h2{margin:0;font-family:var(--display);font-style:italic;font-size:clamp(34px,7v
 
 <!-- The site's accounts, for online play on the website. Missing files are
      harmless: online play then uses the Claude-hosted room, or stays off. -->
-<script src="../supabase-config.js?v=2"></script>
-<script src="../accounts.js?v=2"></script>
-<script src="online.js?v=2"></script>
-<script type="module" src="game.js?v=2"></script>
-<script src="../gamepad.js?v=2"></script>
-<script>window.Pad && Pad.start({ a: 'Enter', b: 'Escape', start: 'Escape' }, { menu: '.btn:not([hidden])' });</script>
+<script src="../supabase-config.js?v=3"></script>
+<script src="../accounts.js?v=3"></script>
+<script src="online.js?v=3"></script>
+<script type="module" src="game.js?v=3"></script>
+<!-- The game reads controllers itself (analog stick, A to serve, rumble).
+     The site's gamepad layer only walks the menus: its directions and A are
+     given keys nothing in the game listens for. -->
+<script src="../gamepad.js?v=3"></script>
+<script>window.Pad && Pad.start({ up: 'F13', down: 'F14', left: 'F15', right: 'F16', a: 'F17', b: 'Escape', start: 'Escape' }, { menu: '.btn:not([hidden]), .seg, .sw' });</script>
 </body>
 </html>

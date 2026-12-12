@@ -1,23 +1,48 @@
-# Turning on online play (Tunnel Volley)
+# Online play in Tunnel Volley
 
 Tunnel Volley's **Online** button does three things: random matches against
 whoever else is looking, a friends list you can challenge from, and suggested
 players (people who added you, friends of your friends, people you have
 played). Split screen and Arcade need none of this.
 
-Until the steps below are done, the Online screen on the website says online
-play is not switched on yet, and nothing else changes.
+## It already works, with nothing to set up
 
-> **Do REVIEWS-SETUP.md first.** Online play uses the same Supabase project and
-> the same accounts: players sign in with the hub's **Player** button and play
-> under their username. If `supabase-config.js` is still empty, start there.
+On the website, online play runs **peer to peer** through the free public
+PeerJS server, the same way Floodlight and The 13 Dynasties play online:
 
-The copy of the game hosted on Claude does not use any of this. It has online
+- **Random matches:** players looking for the same game (Pong or Tennis) meet
+  at a few well-known meeting points on the PeerJS server and connect
+  directly.
+- **Friends:** every player gets an 8-letter **friend code** on the Online
+  screen. Type a friend's code to add them; whenever you both have the game
+  open you see each other, can challenge each other, and see each other's
+  friends as suggestions.
+- **Saved in the browser:** friends, record and recent opponents are kept in
+  that browser on that device. Nobody has an account.
+
+What it cannot do: show you strangers who are online (there is no server to
+list them, so the Online now tab only shows friends), keep your friends if
+you change browser or device, or work on networks that block direct
+connections between players (some schools and offices).
+
+## Optional: accounts, so friends follow players between devices
+
+If you set up the site's accounts (REVIEWS-SETUP.md), Tunnel Volley can also
+use them: signed-in players then keep their friends and record on their
+account, and everyone signed in sees everyone else who is online. Players
+who are not signed in still play peer to peer as guests (the two groups do
+not meet in random matches).
+
+> **Do REVIEWS-SETUP.md first.** The steps below use the same Supabase
+> project and the same accounts: players sign in with the hub's **Player**
+> button and play under their username.
+
+The copy of the game hosted on Claude uses neither of these. It has online
 play built in, but only for people you invite to that page.
 
 ---
 
-## 1. Add the tables and functions
+## 1. Add the tables and functions (accounts only)
 
 Supabase dashboard → **SQL Editor → New query**. Paste all of this and press
 **Run**.

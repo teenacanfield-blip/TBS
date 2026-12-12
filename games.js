@@ -838,7 +838,7 @@ const GAMES = [
     rating: 'everyone',
     title: 'Tunnel Volley',
     suffix: '',
-    tagline: 'Your hand is the paddle.',
+    tagline: 'Pong and tennis, first person.',
     url: './tunnel-volley/index.html',
     developer: 'Thirsty Bear Studios',
     released: '2026',
@@ -846,47 +846,51 @@ const GAMES = [
     accentDark: '#04121a',
     genres: ['Sports', 'Arcade', '3D', 'Online'],
     short:
-      'First-person paddle ball down a glowing tunnel. Curve the ball past a robot, a friend ' +
-      'on the same screen, or someone online.',
+      'Pong down a glowing tunnel with your bare hand, or tennis on court with a racket, in ' +
+      'first person on four maps. Play a robot, a friend on the same screen, or anyone online.',
     about: [
-      'You look down a neon tunnel in first person, your own hand held up in front of you. ' +
-      'Your hand is the paddle: slap the ball away to the far end and it comes back off all ' +
-      'four walls. A glowing ring slides along the walls at the ball’s depth, so you can ' +
-      'always tell how close it is.',
-      'Move your hand as you hit and the ball curves. Hit it with the edge of your hand and it ' +
-      'goes off at a sharper angle. That is how you beat the robot: early on it cannot read ' +
-      'curve at all, and later it reads it but still finds a curved shot harder than a straight one.',
-      'Arcade is one player against a robot hand. Make it miss three times to clear a level; ' +
-      'every level is faster, the tunnel changes colour, and the robot gets sharper and starts ' +
-      'curving its own shots. You have five lives, and clearing a level gives one back.',
-      'Split screen is two players on one screen, each seeing the tunnel from behind their own ' +
-      'hand. Online finds you a random opponent, keeps a friends list you can challenge from, ' +
-      'and suggests players: people who added you, friends of your friends, and people you ' +
-      'have played. Pick your hand’s skin tone on the front screen.',
+      'Two games in one, both seen through your own eyes with your own hand held up in front ' +
+      'of you. In Pong your hand is the paddle: slap the ball down a tunnel and it comes back ' +
+      'off all four walls, with a glowing ring on the walls showing how close it is. In Tennis ' +
+      'you hold a racket: the ball arcs over a net and bounces, it can land in or out, and the ' +
+      'score goes 15, 30, 40, deuce, advantage, game.',
+      'Move your hand as you hit and the ball curves. In Pong, hit with the edge of your hand ' +
+      'for a sharper angle. In Tennis, the middle of the strings is the sweet spot, a swing up ' +
+      'puts topspin on it, and a sideways swing aims it into the corners.',
+      'Four maps, each with a tunnel and a court: Neon (a grid tunnel, and a night court under ' +
+      'a glowing city), Ocean (a glass tube on the sea floor, and a beach court by the water), ' +
+      'Volcano (a stone tunnel over lava, and a clay court under a volcano) and Space (a glass ' +
+      'tube between the planets, and a court on the moon with low gravity).',
+      'Arcade is Pong against a robot hand, level by level, or a five-round tennis cup against ' +
+      'better and better robots. Split screen puts two players on one screen. Online finds you ' +
+      'a random opponent, keeps a friends list you can challenge from, and suggests players: ' +
+      'people who added you, friends of your friends, and people you have played.',
     ],
     features: [
+      'Pong and Tennis',
       'First person, with your own hand',
-      'Arcade: endless levels against a robot',
+      'Four maps',
+      'Arcade levels and a tennis cup',
       '2-player split screen',
       'Online random matches',
       'Friends list, challenges and suggested players',
-      'Curve shots',
-      'Mouse, keyboard or controller',
+      'Xbox and other controllers',
       'Touch controls',
     ],
     controls: [
       ['Mouse', 'Move your hand'],
       ['Arrows / W A S D', 'Move your hand with the keyboard'],
       ['Click / Space', 'Serve'],
+      ['Controller', 'Left stick or d-pad moves your hand, A serves, Start pauses; it rumbles when you hit'],
       ['Esc / P', 'Pause (online: the match menu)'],
       ['M', 'Sound on or off'],
-      ['Split screen', 'Player 1: W A S D and Space, or the mouse. Player 2: arrows and Enter, or a controller'],
+      ['Split screen', 'Player 1: W A S D and Space, or the mouse. Player 2: arrows and Enter. Or a controller each'],
       ['Phone / tablet', 'Drag anywhere to move your hand, tap to serve. In split screen each player drags on their own half'],
     ],
     notes: [
       'It loads its 3D engine from the internet when it starts, so wifi that blocks CDNs will leave it blank.',
-      'Online play needs you signed in with the Player button at the top of the hub. If the Online screen says it is not switched on yet, Arcade and split screen still work.',
-      'Your best Arcade score and your hand colour are saved in this browser, on this device. Online friends and results are saved with your account.',
+      'Online play connects players directly, like Floodlight and The 13 Dynasties, so some school and work networks block it. Friends add each other with an 8-letter friend code.',
+      'Your best scores, hand colour, friends and online record are saved in this browser, on this device.',
     ],
   },
   {
