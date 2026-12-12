@@ -327,5 +327,7 @@ const Accounts = (() => {
     // token-refresh and error-tidying logic.
     rest: (path, opts) => api(path, { headers: { Authorization: `Bearer ${key}` }, ...(opts || {}) }),
     restAuthed: authed,
+    // Tunnel Volley's online play hands this to the realtime connection.
+    freshToken,
   };
 })();

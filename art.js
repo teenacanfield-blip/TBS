@@ -1133,7 +1133,7 @@ const Art = (() => {
   /* ---- scene: Tunnel Volley ---------------------------------------- */
   /* Straight down the neon tunnel: rings shrinking to the far end, the ball
      curving away with the depth ring riding the walls beside it, the CPU's
-     paddle waiting at the back and your own see-through paddle up front. */
+     paddle waiting at the back and your own hand up front, first person. */
 
   const tunnelScene = (w, h, focal, ns) => {
     const tall = h > w;
@@ -1187,10 +1187,21 @@ const Art = (() => {
     s += `<ellipse cx="${b.cx + b.w / 2}" cy="${by}" rx="${br * 0.35}" ry="${br * 1.3}" fill="#35e0ff" opacity="0.7"/>`;
     s += `<circle cx="${bx}" cy="${by}" r="${br * 4}" fill="url(#${ns}-tv-ball)" class="pulse-slow"/>`;
     s += `<circle cx="${bx}" cy="${by}" r="${br}" fill="#ffffff"/>`;
-    // Your own paddle, see-through, close up in the corner.
-    const n = at(0), nh = n.h * 0.267, nw = nh * 1.375, [nx, ny] = pt(0, tall ? 0.15 : 0.5, -0.3);
-    s += `<rect x="${nx - nw / 2}" y="${ny - nh / 2}" width="${nw}" height="${nh}" fill="#9ff4ff" fill-opacity="0.08" stroke="#9ff4ff" stroke-width="${u * 0.9}"/>`;
-    s += R(nx - nw * 0.11, ny - u * 0.25, nw * 0.22, u * 0.5, '#9ff4ff') + R(nx - u * 0.25, ny - nh * 0.15, u * 0.5, nh * 0.3, '#9ff4ff');
+    // Your own hand, close up in the corner, the arm running off the bottom.
+    const n = at(0), S = n.h * 0.42, [nx, ny] = pt(0, tall ? 0.15 : 0.5, -0.18);
+    const rr = (x, y, w2, h2, rot, fill, extra = '') =>
+      `<rect x="${(x - w2 / 2).toFixed(1)}" y="${(y - h2 / 2).toFixed(1)}" width="${w2.toFixed(1)}" height="${h2.toFixed(1)}" rx="${(w2 / 2).toFixed(1)}" fill="${fill}" transform="rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})"${extra}/>`;
+    const skin = '#e0a37c', shade = '#c0825a';
+    s += `<polygon points="${nx + S * 0.05},${ny + S * 0.3} ${nx + S * 0.32},${ny + S * 0.3} ${nx + S * 1.1},${h + S} ${nx + S * 0.55},${h + S}" fill="${shade}"/>`;
+    s += `<polygon points="${nx + S * 0.28},${ny + S * 0.62} ${nx + S * 0.62},${ny + S * 0.55} ${nx + S * 1.3},${h + S} ${nx + S * 0.75},${h + S}" fill="#1fa6c4"/>`;
+    s += `<polygon points="${nx + S * 0.26},${ny + S * 0.6} ${nx + S * 0.62},${ny + S * 0.53} ${nx + S * 0.66},${ny + S * 0.6} ${nx + S * 0.3},${ny + S * 0.68}" fill="#9ff4ff"/>`;
+    [[-0.19, -0.4, 0.42, 9], [-0.065, -0.45, 0.46, 3], [0.06, -0.42, 0.43, -4], [0.18, -0.33, 0.34, -12]].forEach(([fx2, fy2, fl, rot]) => {
+      s += rr(nx + fx2 * S, ny + fy2 * S, S * 0.092, S * fl, rot, skin);
+      s += rr(nx + fx2 * S + Math.sin(-rot * Math.PI / 180) * S * fl * 0.36, ny + fy2 * S - S * fl * 0.36, S * 0.065, S * 0.07, rot, '#f6d9cf', ' opacity="0.8"');
+    });
+    s += rr(nx - S * 0.27, ny - S * 0.02, S * 0.12, S * 0.34, 38, skin);
+    s += `<rect x="${nx - S * 0.25}" y="${ny - S * 0.24}" width="${S * 0.5}" height="${S * 0.52}" rx="${S * 0.15}" fill="${skin}"/>`;
+    s += `<rect x="${nx - S * 0.25}" y="${ny - S * 0.24}" width="${S * 0.5}" height="${S * 0.52}" rx="${S * 0.15}" fill="none" stroke="#ffd9c0" stroke-width="${u * 0.3}" opacity="0.5"/>`;
     return s;
   };
 
@@ -1577,7 +1588,7 @@ const Art = (() => {
       </svg>`;
     }
     if (id === 'tunnel-volley') {
-      /* Three rings down the tunnel, the far paddle, and the ball coming back. */
+      /* Three rings down the tunnel, the far paddle, and the ball coming back to your hand. */
       return `<svg viewBox="0 0 ${s} ${s}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" aria-hidden="true">
         <rect width="${s}" height="${s}" rx="10" fill="#03040a"/>
         <line x1="7" y1="11" x2="25" y2="26" stroke="#35e0ff" stroke-width="1" opacity="0.5"/>

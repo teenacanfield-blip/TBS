@@ -838,50 +838,55 @@ const GAMES = [
     rating: 'everyone',
     title: 'Tunnel Volley',
     suffix: '',
-    tagline: 'Curve the ball. Beat the CPU.',
+    tagline: 'Your hand is the paddle.',
     url: './tunnel-volley/index.html',
     developer: 'Thirsty Bear Studios',
     released: '2026',
     accent: '#35e0ff',
     accentDark: '#04121a',
-    genres: ['Sports', 'Arcade', '3D'],
+    genres: ['Sports', 'Arcade', '3D', 'Online'],
     short:
-      'Paddle ball in 3D. Knock the ball down a glowing tunnel, bend it with curve shots, ' +
-      'and make the CPU miss, or take on a friend in split screen.',
+      'First-person paddle ball down a glowing tunnel. Curve the ball past a robot, a friend ' +
+      'on the same screen, or someone online.',
     about: [
-      'You look down a neon tunnel from behind your own see-through paddle. The ball flies ' +
-      'away from you to the far end and back, bouncing off all four walls on the way. A ' +
-      'glowing ring slides along the walls at the ball’s depth, so you can always tell how ' +
-      'close it is.',
-      'Move the paddle as you hit and the ball curves. Hit it with the edge and it goes off ' +
-      'at a sharper angle. That is how you beat the CPU: early on it cannot read curve at ' +
-      'all, and later it reads it but still finds a curved shot harder than a straight one.',
-      'Arcade is one player against the CPU. Make it miss three times to clear a level; every ' +
-      'level is faster, the tunnel changes colour, and the CPU gets sharper and starts curving ' +
-      'its own shots. You have five lives, and clearing a level gives one back.',
-      'Versus is two players on one screen, split down the middle. Each of you sees the tunnel ' +
-      'from behind your own paddle, and the first to seven wins.',
+      'You look down a neon tunnel in first person, your own hand held up in front of you. ' +
+      'Your hand is the paddle: slap the ball away to the far end and it comes back off all ' +
+      'four walls. A glowing ring slides along the walls at the ball’s depth, so you can ' +
+      'always tell how close it is.',
+      'Move your hand as you hit and the ball curves. Hit it with the edge of your hand and it ' +
+      'goes off at a sharper angle. That is how you beat the robot: early on it cannot read ' +
+      'curve at all, and later it reads it but still finds a curved shot harder than a straight one.',
+      'Arcade is one player against a robot hand. Make it miss three times to clear a level; ' +
+      'every level is faster, the tunnel changes colour, and the robot gets sharper and starts ' +
+      'curving its own shots. You have five lives, and clearing a level gives one back.',
+      'Split screen is two players on one screen, each seeing the tunnel from behind their own ' +
+      'hand. Online finds you a random opponent, keeps a friends list you can challenge from, ' +
+      'and suggests players: people who added you, friends of your friends, and people you ' +
+      'have played. Pick your hand’s skin tone on the front screen.',
     ],
     features: [
-      'Arcade: endless levels against the CPU',
-      '2-player split-screen versus',
+      'First person, with your own hand',
+      'Arcade: endless levels against a robot',
+      '2-player split screen',
+      'Online random matches',
+      'Friends list, challenges and suggested players',
       'Curve shots',
       'Mouse, keyboard or controller',
       'Touch controls',
-      'Best score saved',
     ],
     controls: [
-      ['Mouse', 'Steer your paddle'],
-      ['Arrows / W A S D', 'Steer with the keyboard'],
+      ['Mouse', 'Move your hand'],
+      ['Arrows / W A S D', 'Move your hand with the keyboard'],
       ['Click / Space', 'Serve'],
-      ['Esc / P', 'Pause'],
+      ['Esc / P', 'Pause (online: the match menu)'],
       ['M', 'Sound on or off'],
-      ['Versus', 'Player 1: W A S D and Space, or the mouse. Player 2: arrows and Enter, or a controller'],
-      ['Phone / tablet', 'Drag anywhere to steer, tap to serve. In Versus each player drags on their own half'],
+      ['Split screen', 'Player 1: W A S D and Space, or the mouse. Player 2: arrows and Enter, or a controller'],
+      ['Phone / tablet', 'Drag anywhere to move your hand, tap to serve. In split screen each player drags on their own half'],
     ],
     notes: [
       'It loads its 3D engine from the internet when it starts, so wifi that blocks CDNs will leave it blank.',
-      'Your best Arcade score is saved in this browser, on this device.',
+      'Online play needs you signed in with the Player button at the top of the hub. If the Online screen says it is not switched on yet, Arcade and split screen still work.',
+      'Your best Arcade score and your hand colour are saved in this browser, on this device. Online friends and results are saved with your account.',
     ],
   },
   {
