@@ -171,7 +171,7 @@ h2{margin:0;font-family:var(--display);font-style:italic;font-size:clamp(34px,7v
 #invite b{color:var(--gold)}
 @media (max-width:560px){.orow{flex-wrap:wrap}.obtns{width:100%;justify-content:flex-end}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","./hand.js":"./hand.js?v=3","./maps.js":"./maps.js?v=3"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","./hand.js":"./hand.js?v=4","./maps.js":"./maps.js?v=4"}}</script>
 </head>
 <body class="menu">
 <canvas id="c"></canvas>
@@ -279,14 +279,14 @@ h2{margin:0;font-family:var(--display);font-style:italic;font-size:clamp(34px,7v
 
 <!-- The site's accounts, for online play on the website. Missing files are
      harmless: online play then uses the Claude-hosted room, or stays off. -->
-<script src="../supabase-config.js?v=3"></script>
-<script src="../accounts.js?v=3"></script>
-<script src="online.js?v=3"></script>
-<script type="module" src="game.js?v=3"></script>
+<script src="../supabase-config.js?v=4"></script>
+<script src="../accounts.js?v=4"></script>
+<script src="online.js?v=4"></script>
+<script type="module" src="game.js?v=4"></script>
 <!-- The game reads controllers itself (analog stick, A to serve, rumble).
      The site's gamepad layer only walks the menus: its directions and A are
      given keys nothing in the game listens for. -->
-<script src="../gamepad.js?v=3"></script>
+<script src="../gamepad.js?v=4"></script>
 <script>window.Pad && Pad.start({ up: 'F13', down: 'F14', left: 'F15', right: 'F16', a: 'F17', b: 'Escape', start: 'Escape' }, { menu: '.btn:not([hidden]), .seg, .sw' });</script>
 </body>
 </html>

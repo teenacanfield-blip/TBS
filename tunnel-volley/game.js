@@ -46,11 +46,14 @@ const touchFirst = matchMedia('(pointer: coarse)').matches;
 let GM = 'pong', D = PONG.D, R = 0.14, XMAX = 1.55, YMIN = -1.05, YMAX = 1.05, RX = 0.45, RY = 0.45, GRAV = 7.5;
 function setGame(gm) {
   GM = gm === 'tennis' ? 'tennis' : 'pong';
-  if (GM === 'tennis') { D = TEN.D; R = 0.11; XMAX = TEN.CW + 0.7; YMIN = 0.3; YMAX = 2.05; RX = 0.4; RY = 0.47; }
+  // On court you reach for the ball: the zone is the racket plus most of a
+  // racket around it. Clean hits still come off the middle of the strings.
+  if (GM === 'tennis') { D = TEN.D; R = 0.11; XMAX = TEN.CW + 0.7; YMIN = 0.3; YMAX = 2.05; RX = 0.66; RY = 0.74; }
   else { D = PONG.D; R = 0.14; XMAX = HW - 0.45; YMIN = -(HH - 0.45); YMAX = HH - 0.45; RX = 0.45; RY = 0.45; }
   document.body.classList.toggle('tennis', GM === 'tennis');
   document.body.classList.toggle('pong', GM === 'pong');
 }
+const SWEET_X = 0.34, SWEET_Y = 0.42;   // the middle of the strings
 const planeZ = (p) => (GM === 'tennis' ? (p === 0 ? 0 : -D) : (p === 0 ? -R : -D + R));
 
 const store = {
@@ -83,8 +86,15 @@ const Sound = {
     if (this.ctx.createStereoPanner) { const p = this.ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); p.connect(this.master); return p; }
     return this.master;
   },
+  // A cap on how many sounds can start in a tenth of a second, so nothing
+  // can ever flood the audio and stall the page.
+  budget() {
+    const now = this.ctx.currentTime;
+    if (now - (this.win || 0) > 0.1) { this.win = now; this.count = 0; }
+    return ++this.count <= 10;
+  },
   tone(f, dur, type = 'square', vol = 0.12, f2 = 0, pan = 0, delay = 0) {
-    if (!this.on || !this.ctx) return;
+    if (!this.on || !this.ctx || !this.budget()) return;
     const t = this.ctx.currentTime + delay;
     const o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type;
@@ -96,7 +106,7 @@ const Sound = {
     o.start(t); o.stop(t + dur + 0.03);
   },
   noise(dur, freq, q, vol, pan = 0) {
-    if (!this.on || !this.ctx) return;
+    if (!this.on || !this.ctx || !this.budget()) return;
     const t = this.ctx.currentTime, s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
     s.buffer = this.noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -183,6 +193,17 @@ marks[2].rotation.y = Math.PI / 2; marks[3].rotation.y = -Math.PI / 2;
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2;
 scene.add(shadow);
+// Court only: a ring where the ball will reach your racket. Put the racket
+// on it. It turns green when you are there.
+const markerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+const marker = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.36, 40), markerMat);
+marker.scale.y = 1.24;
+marker.renderOrder = 17;
+scene.add(marker);
+const markerDot = new THREE.Mesh(new THREE.CircleGeometry(0.06, 16), markerMat);
+markerDot.renderOrder = 17;
+scene.add(markerDot);
+const markerGood = new THREE.Color(0x5dff9e), markerIdle = new THREE.Color(0xffffff);
 
 // The ball. It is drawn over everything, so a hand never hides it.
 const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1, roughness: 0.8, fog: false, depthTest: false });
@@ -280,6 +301,7 @@ const mkCtl = () => ({ x: 0, y: 0, tx: 0, ty: 0, px: 0, py: 0, vx: 0, vy: 0, kvx
 const ctl = [mkCtl(), mkCtl()];
 const mkAi = () => ({ plan: false, react: 0, rethink: 0, ex: 0, ey: 0, tx: 0, ty: 0 });
 const ai = [mkAi(), mkAi()];
+const assist = [{ on: false, x: 0, y: 0, w: 0, t: 1 }, { on: false, x: 0, y: 0, w: 0, t: 1 }];
 const G = { level: 1, round: 1, score: 0, lives: LIVES, cpu: CPU_HEARTS, seq: [], rally: 0, longest: 0, curves: 0, why: '' };
 let phase = 'menu', phaseT = 0, autoServe = false, nextServer = 0, paused = false, overlay = false, time = 0, acc = 0;
 let best = store.get('best', { score: 0, level: 1 });
@@ -369,13 +391,20 @@ function integrateTennis(s, h) {
     tev.net = true;
   }
   if (s.y < R && s.vy < 0) {
+    const impact = -s.vy;
     s.y = R;
-    s.vy = -s.vy * 0.72;
-    s.vx *= 0.86;
-    s.vz *= clamp(0.84 + s.sy * 6, 0.7, 1.02);
-    s.sy *= 0.4;
-    if (s.vy < 0.4) s.vy = 0;
-    tev.bounce = true; tev.bx = s.x; tev.bz = s.z;
+    if (impact < 0.9) {
+      // Too slow to bounce: it rolls, slowing down. Not a bounce.
+      s.vy = 0; s.sy = 0;
+      const fr = Math.exp(-h * 1.2);
+      s.vx *= fr; s.vz *= fr;
+    } else {
+      s.vy = impact * 0.72;
+      s.vx *= 0.86;
+      s.vz *= clamp(0.84 + s.sy * 6, 0.7, 1.02);
+      s.sy *= 0.4;
+      tev.bounce = true; tev.bx = s.x; tev.bz = s.z;
+    }
   }
 }
 
@@ -398,7 +427,7 @@ function tryHit(p) {
   const c = ctl[p];
   const dx = B.x - c.x, dy = B.y - c.y;
   if (Math.abs(dx) > RX + R * 0.7 || Math.abs(dy) > RY + R * 0.7) return false;
-  if (GM === 'tennis') hitTennis(p, dx, dy); else hitPong(p, dx, dy);
+  if (GM === 'tennis') { hands[p].reach = { x: dx, y: dy }; hitTennis(p, dx, dy); } else hitPong(p, dx, dy);
   B.to = 1 - p; B.bnc = 0;
   G.rally++;
   G.longest = Math.max(G.longest, G.rally);
@@ -456,15 +485,15 @@ function shoot(p, aimX, depth, power, topspin, sidespin) {
 function hitTennis(p, dx, dy) {
   const c = ctl[p], CW = TEN.CW;
   B.z = planeZ(p);
-  const off = Math.min(1, Math.hypot(dx / RX, dy / RY));
+  const off = Math.min(1.3, Math.hypot(dx / SWEET_X, dy / SWEET_Y) * 0.8);
   if (isHuman(p)) {
     // Steer with where the ball meets the strings and which way your hand is
     // moving; swing up for topspin and depth, harder for pace. The sweet spot
     // is the middle of the racket: the edge sprays the ball about.
     const sp = Math.hypot(c.vx, c.vy);
     const wild = 1 + Math.max(0, sp - 6) * 0.06;
-    const aimX = B.x * 0.1 + c.vx * 0.35 + (dx / RX) * 1.7 + gauss() * (0.15 + 1.2 * off * off) * wild;
-    const depth = 0.72 + clamp(c.vy, -6, 6) * 0.035 + gauss() * (0.04 + 0.28 * off * off) * wild;
+    const aimX = B.x * 0.1 + c.vx * 0.35 + clamp(dx / SWEET_X, -1.5, 1.5) * 1.1 + gauss() * (0.15 + 0.9 * off * off) * wild;
+    const depth = 0.72 + clamp(c.vy, -6, 6) * 0.035 + gauss() * (0.04 + 0.2 * off * off) * wild;
     const power = baseSpeed() * (1 + clamp(sp * 0.04, 0, 0.35));
     shoot(p, clamp(aimX, -CW * 1.4, CW * 1.4), clamp(depth, 0.05, 1.3), power, clamp(c.vy * 0.003, -0.01, 0.025), clamp(c.vx * 0.0012, -0.012, 0.012));
   } else {
@@ -611,8 +640,17 @@ function aiMove(p, spd, dt) {
    In split screen two controllers play one each; with one, it plays
    player 2 and player 1 keeps the keyboard and mouse. */
 const padPrevA = [false, false];
+const padOn = [false, false];     // the stick has taken over from the mouse
+const padRest = new Map();        // where each pad's stick sits when nobody touches it
+const padPressed = new Set();     // pads that have had a button pressed
 function padList() {
-  try { return navigator.getGamepads ? [...navigator.getGamepads()].filter((g) => g && g.connected) : []; } catch (e) { return []; }
+  let list = [];
+  try { list = navigator.getGamepads ? [...navigator.getGamepads()].filter((g) => g && g.connected) : []; } catch (e) { return []; }
+  for (const g of list) if (g.buttons.some((b) => b && b.pressed)) padPressed.add(g.index);
+  // Real gamepads first. Other devices (wheels, joysticks, some drivers'
+  // virtual pads) only count once someone presses a button on them.
+  return list.filter((g) => g.mapping === 'standard' || padPressed.has(g.index))
+    .sort((a, b) => (b.mapping === 'standard') - (a.mapping === 'standard'));
 }
 function padFor(p, list) {
   if (!isHuman(p) || !list.length) return null;
@@ -625,12 +663,20 @@ function readPads() {
     const gp = padFor(p, list), c = ctl[p];
     c.padX = c.padY = 0;
     if (!gp) { padPrevA[p] = false; continue; }
-    let x = gp.axes[0] || 0, y = -(gp.axes[1] || 0);
+    // Measure from where the stick rests, so a worn stick does not drift your
+    // hand into a wall. An axis resting far off centre is not a stick: skip it.
+    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+    if (!padRest.has(gp.index)) padRest.set(gp.index, [ax, ay]);
+    const rest = padRest.get(gp.index);
+    let x = Math.abs(rest[0]) < 0.3 ? ax - rest[0] : 0, y = Math.abs(rest[1]) < 0.3 ? -(ay - rest[1]) : 0;
     const m = Math.hypot(x, y);
-    if (m < 0.18) x = y = 0; else { const k = Math.min(1, (m - 0.18) / 0.82) / m; x *= k; y *= k; }
+    if (m < 0.22) x = y = 0; else { const k = Math.min(1, (m - 0.22) / 0.78) / m; x *= k; y *= k; }
     const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
     if (b(14)) x = -1; if (b(15)) x = 1; if (b(12)) y = 1; if (b(13)) y = -1;
-    c.padX = x; c.padY = y;
+    // The stick only takes over once you really push it; the mouse takes
+    // back over the moment you move it.
+    if (Math.hypot(x, y) > 0.5) padOn[p] = true;
+    if (padOn[p]) { c.padX = x; c.padY = y; }
     const a = b(0) || b(7);
     if (a && !padPrevA[p] && inGame()) serve(p);
     padPrevA[p] = a;
@@ -661,8 +707,13 @@ function updateControls(dt) {
       c.kvx += (kx * mirror * spd - c.kvx) * k;
       c.kvy += (ky * spd - c.kvy) * k;
       if (!c.direct) { c.tx = clamp(c.tx + c.kvx * dt, -XMAX, XMAX); c.ty = clamp(c.ty + c.kvy * dt, YMIN, YMAX); }
+      // Tennis: in the last half second your hand is drawn part of the way
+      // towards where the ball will arrive, so a near miss becomes a hit. You
+      // still have to get close: it never takes over.
+      const a = assist[p], pull = a.on ? 0.6 * a.w : 0;
+      const gx = c.tx + (a.x - c.tx) * pull, gy = c.ty + (a.y - c.ty) * pull;
       const f = 1 - Math.exp(-dt * 38);
-      c.x += (c.tx - c.x) * f; c.y += (c.ty - c.y) * f;
+      c.x += (gx - c.x) * f; c.y += (gy - c.y) * f;
     } else if (mode === 'online') {
       // The other player's hand, eased between the updates that arrive.
       const f = 1 - Math.exp(-dt * 18);
@@ -1306,19 +1357,18 @@ window.addEventListener('pointermove', (e) => {
     const nx = ((e.clientX - vp.l) / vp.w) * 2 - 1, ny = -(((e.clientY - vp.t) / vp.h) * 2 - 1);
     const c = ctl[p], mirror = p === 1 ? -1 : 1;
     c.direct = true;
-    if (GM === 'tennis') {
-      c.tx = clamp(nx * XMAX * 1.2 * mirror, -XMAX, XMAX);
-      c.ty = clamp((YMIN + YMAX) / 2 + ny * (YMAX - YMIN) * 0.7, YMIN, YMAX);
-    } else {
-      c.tx = clamp(nx * vp.visW / 2 * 1.3 * mirror, -XMAX, XMAX);
-      c.ty = clamp(ny * vp.visH / 2 * 1.3, YMIN, YMAX);
-    }
+    // The whole screen maps onto the whole reach, so your hand only meets a
+    // wall when the mouse meets the edge of the screen.
+    c.tx = clamp(nx * XMAX * 1.08 * mirror, -XMAX, XMAX);
+    c.ty = clamp((YMIN + YMAX) / 2 + ny * (YMAX - YMIN) / 2 * 1.08, YMIN, YMAX);
+    padOn[p] = false;
     return;
   }
   const t = touches.get(e.pointerId);
   if (!t) return;
   // A finger drags the hand along rather than sitting on top of it.
   const c = ctl[t.p], mirror = t.p === 1 ? -1 : 1;
+  padOn[t.p] = false;
   const sx = GM === 'tennis' ? XMAX * 2.6 : t.vp.visW * 1.5, sy = GM === 'tennis' ? (YMAX - YMIN) * 1.6 : t.vp.visH * 1.5;
   c.direct = true;
   c.tx = clamp(c.tx + (e.clientX - t.x) / t.vp.w * sx * mirror, -XMAX, XMAX);
@@ -1342,6 +1392,7 @@ let last = performance.now();
 function update(dt) {
   time += dt;
   readPads();
+  updateAssist();
   updateControls(dt);
   if (mode === 'online' && NET.chan) netUpdate(dt);
   if (B.attached >= 0) {
@@ -1379,7 +1430,9 @@ function poseHands(dt) {
       v3.set(0, h.headY, 0);
       h.racket.localToWorld(v3);
       h.root.worldToLocal(v3);
-      h.hand.position.set(-v3.x, -v3.y, -v3.z - k * 0.3);
+      // On a hit the racket stretches out to where it met the ball.
+      const rx = h.reach ? (p === 1 ? -h.reach.x : h.reach.x) * k : 0, ry = h.reach ? h.reach.y * k : 0;
+      h.hand.position.set(-v3.x + rx, -v3.y + ry, -v3.z - k * 0.3);
     } else {
       h.hand.position.set(0.06, -0.02, -k * 0.16);
       h.hand.rotation.set(-0.08 - k * 0.12, 0, -c.x * 0.07 + c.vx * 0.006);
@@ -1388,7 +1441,7 @@ function poseHands(dt) {
     h.root.updateMatrixWorld(true);
     v3.set(0, -0.36, 0);
     h.hand.localToWorld(v3);
-    if (GM === 'tennis') v3b.set(c.x * 0.6 + s * 0.55, 0.85, z0 + s * 2.4);
+    if (GM === 'tennis') v3b.set(c.x * 0.42 + s * 0.55, 0.85, z0 + s * 2.4);
     else {
       const vp = vpOf[p], dist = vp ? vp.dist : 3;
       v3b.set(c.x * PARALLAX + s * 0.95, c.y * PARALLAX - 1.6, z0 + s * dist * 0.9);
@@ -1396,6 +1449,43 @@ function poseHands(dt) {
     h.arm.position.copy(v3);
     h.arm.quaternion.setFromUnitVectors(DOWN, v3b.sub(v3).normalize());
   }
+}
+
+/* Tennis: where and when the ball will reach each human player, for the
+   marker and the assist. */
+function updateAssist() {
+  for (let p = 0; p < 2; p++) {
+    const a = assist[p];
+    a.on = false;
+    if (GM !== 'tennis' || !isHuman(p) || !B.live || B.to !== p || B.attached >= 0) continue;
+    const hit = predict(p, 1);
+    const zp = planeZ(p);
+    const reaches = Math.abs(hit.z - zp) < 0.4 && hit.y < YMAX + RY && hit.y > YMIN - RY;
+    if (!reaches) continue;
+    a.x = clamp(hit.x, -XMAX, XMAX); a.y = clamp(hit.y, YMIN, YMAX);
+    a.t = Math.abs(B.z - zp) / Math.max(1, Math.abs(B.vz));
+    // Only once it is over the net, and strongest in the last half second.
+    const past = p === 0 ? B.z > -D / 2 : B.z < -D / 2;
+    a.w = past ? clamp(1 - a.t / 0.5, 0, 1) : 0;
+    a.on = a.w > 0;
+    a.show = past || a.t < 1.2;
+  }
+}
+function updateMarker() {
+  const viewer = mode === 'online' ? NET.side : mode === 'versus' ? B.to : 0;
+  const a = assist[viewer];
+  const show = GM === 'tennis' && isHuman(viewer) && B.live && B.to === viewer && B.attached < 0 && a.show && Math.abs(a.x) <= XMAX;
+  marker.visible = markerDot.visible = !!show;
+  if (!show) return;
+  const zp = planeZ(viewer) + (viewer === 0 ? -0.02 : 0.02);
+  marker.position.set(a.x, a.y, zp);
+  markerDot.position.copy(marker.position);
+  if (viewer === 1) { marker.rotation.y = markerDot.rotation.y = Math.PI; }
+  else marker.rotation.y = markerDot.rotation.y = 0;
+  const c = ctl[viewer];
+  const there = Math.abs(c.x - a.x) <= RX * 0.8 && Math.abs(c.y - a.y) <= RY * 0.8;
+  markerMat.color.copy(there ? markerGood : markerIdle);
+  markerMat.opacity = clamp(0.35 + (1 - a.t) * 0.6, 0.35, 0.95);
 }
 
 function effects(dt) {
@@ -1448,6 +1538,7 @@ function effects(dt) {
   shadow.position.set(B.x, 0.012, B.z);
   shadow.scale.setScalar(R * (1.1 + B.y * 0.25));
   shadow.material.opacity = clamp(0.55 - B.y * 0.12, 0.12, 0.55);
+  updateMarker(dt);
 
   poseHands(dt);
 
@@ -1476,8 +1567,8 @@ function placeCam(vp) {
   if (mode === 'attract') { ox = Math.sin(time * 0.23) * 0.5; oy = Math.sin(time * 0.17) * 0.25; }
   if (GM === 'tennis') {
     // Standing behind the baseline, your body moving with your hand.
-    cam.position.set(c.x * 0.6 + ox + shake.x, 1.62 + (c.y - 1.1) * 0.22 + oy * 0.4 + shake.y, z0 + s * 3.0);
-    cam.lookAt(c.x * 0.3 + ox * 0.3, 0.8, z0 - s * D * 0.85);
+    cam.position.set(c.x * 0.42 + ox + shake.x, 1.62 + (c.y - 1.1) * 0.18 + oy * 0.4 + shake.y, z0 + s * 3.0);
+    cam.lookAt(c.x * 0.2 + ox * 0.3, 0.8, z0 - s * D * 0.85);
     return;
   }
   // Eyes a little above and behind the hand, like holding it up in front of you.
@@ -1497,8 +1588,25 @@ function render() {
   }
 }
 
+// Frame-rate guard: if frames take too long, draw at a lower resolution;
+// if there is plenty of headroom for a while, step back up.
+const quality = { max: Math.min(window.devicePixelRatio || 1, 2), ratio: Math.min(window.devicePixelRatio || 1, 2), avg: 16, t: 0, good: 0 };
+function guardFrameRate(ms) {
+  if (ms > 250) return;                       // a hidden tab or a one-off stall
+  quality.avg += (ms - quality.avg) * 0.05;
+  quality.t += ms;
+  if (quality.t < 2000) return;
+  quality.t = 0;
+  let next = quality.ratio;
+  if (quality.avg > 24 && quality.ratio > 0.6) { next = Math.max(0.6, quality.ratio - 0.25); quality.good = 0; }
+  else if (quality.avg < 14 && quality.ratio < quality.max) { if (++quality.good >= 3) { next = Math.min(quality.max, quality.ratio + 0.25); quality.good = 0; } }
+  else quality.good = 0;
+  if (next !== quality.ratio) { quality.ratio = next; renderer.setPixelRatio(next); layout(); }
+}
+
 function frameLoop(now) {
   requestAnimationFrame(frameLoop);
+  guardFrameRate(now - last);
   const dt = Math.min(0.05, Math.max(0.0001, (now - last) / 1000));
   last = now;
   if (!paused) {
@@ -1512,7 +1620,7 @@ function frameLoop(now) {
 
 // Exposed for testing in the browser console.
 window.TV = {
-  B, G, ctl, NET, prefs, predict, setPref,
+  B, G, ctl, NET, prefs, predict, setPref, cams, marker, quality,
   get phase() { return phase; }, get mode() { return mode; }, get gm() { return GM; },
   get score() { return scoreState(); }, start, serve, toMenu,
 };

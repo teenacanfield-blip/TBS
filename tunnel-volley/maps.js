@@ -361,11 +361,111 @@ function palm(r) {
   return g;
 }
 
+/* Kids on the beach: simple figures in swimsuits and T-shirts who run along
+   the water's edge, chase each other, and jump the waves. Built from the same
+   kind of parts as everything else: a head, a body and four limbs. */
+const KID_SKINS = [0xf2c9a6, 0xe0a37c, 0xc0825a, 0x8a5636, 0x5a3622];
+const KID_TOPS = [0xff5a5a, 0x35a7ff, 0xffd23d, 0x5ce08a, 0xff8ad8, 0xffffff, 0xff9a3c];
+const KID_HAIR = [0x2a1a10, 0x5a3a1a, 0xe8c070, 0x111111, 0x8a3a1a];
+function kid(r) {
+  const skin = new THREE.MeshStandardMaterial({ color: KID_SKINS[Math.floor(r() * KID_SKINS.length)], roughness: 0.7 });
+  const top = new THREE.MeshStandardMaterial({ color: KID_TOPS[Math.floor(r() * KID_TOPS.length)], roughness: 0.8 });
+  const shorts = new THREE.MeshStandardMaterial({ color: KID_TOPS[Math.floor(r() * KID_TOPS.length)], roughness: 0.8 });
+  const hair = new THREE.MeshStandardMaterial({ color: KID_HAIR[Math.floor(r() * KID_HAIR.length)], roughness: 0.9 });
+  const s = 0.85 + r() * 0.3;                   // some are taller than others
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 0.62 * s;
+  g.add(body);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.13 * s, 0.26 * s, 4, 10), top);
+  torso.position.y = 0.2 * s;
+  const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.135 * s, 0.13 * s, 0.14 * s, 12), shorts);
+  hips.position.y = 0.02 * s;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13 * s, 16, 12), skin);
+  head.position.y = 0.55 * s;
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.137 * s, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
+  cap.position.y = 0.56 * s; cap.rotation.x = -0.25;
+  body.add(torso, hips, head, cap);
+  const limb = (mat, len, rad, x, y) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, 0);
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(rad, len - rad * 2, 4, 8), mat);
+    m.position.y = -len / 2;
+    pivot.add(m);
+    body.add(pivot);
+    return pivot;
+  };
+  const legL = limb(skin, 0.6 * s, 0.055 * s, -0.07 * s, -0.02 * s), legR = limb(skin, 0.6 * s, 0.055 * s, 0.07 * s, -0.02 * s);
+  const armL = limb(skin, 0.42 * s, 0.042 * s, -0.17 * s, 0.36 * s), armR = limb(skin, 0.42 * s, 0.042 * s, 0.17 * s, 0.36 * s);
+  // A running stride: legs and arms swinging opposite ways, body bobbing.
+  const stride = (ph, amt) => {
+    legL.rotation.x = Math.sin(ph) * 0.9 * amt; legR.rotation.x = -Math.sin(ph) * 0.9 * amt;
+    armL.rotation.x = -Math.sin(ph) * 1.0 * amt; armR.rotation.x = Math.sin(ph) * 1.0 * amt;
+    armL.rotation.z = -0.15; armR.rotation.z = 0.15;
+    body.position.y = 0.62 * s + Math.abs(Math.sin(ph)) * 0.06 * amt;
+    body.rotation.x = 0.15 * amt;
+  };
+  const jump = (k) => { armL.rotation.z = -2.6 * k; armR.rotation.z = 2.6 * k; legL.rotation.x = legR.rotation.x = -0.4 * k; };
+  return { group: g, stride, jump, s };
+}
+function beachKids(shore, r) {
+  const out = [];
+  const z0 = shore + 3.5;
+  // Three running up and down the water's edge, two chasing each other.
+  for (let i = 0; i < 5; i++) {
+    const k = kid(r);
+    const speed = 2.4 + r() * 1.6, span = 14 + r() * 10, off = r() * 100, lane = z0 + (r() - 0.5) * 4;
+    const chaser = i === 4;
+    let ph = r() * 6;
+    out.push({
+      group: k.group,
+      tick: (dt, t) => {
+        // Run along the shore and back, round the end in a curve.
+        const tt = (chaser ? t - 0.7 : t) * speed / span + off;
+        const x = Math.sin(tt) * span, dx = Math.cos(tt);
+        const z = (chaser ? out[3].laneZ || lane : lane) + Math.cos(tt * 2) * 1.2;
+        k.group.position.set(x - 6 + (i % 3) * 6, 0, z);
+        k.group.rotation.y = dx >= 0 ? Math.PI / 2 : -Math.PI / 2;
+        ph += dt * speed * 3.2;
+        k.stride(ph, 1);
+        if (i === 3) out[3].laneZ = z;
+      },
+    });
+  }
+  // One jumping the little waves where they come in.
+  const j = kid(r);
+  out.push({
+    group: j.group,
+    tick: (dt, t) => {
+      const ph = (t * 0.18 + 0.15) % 1, hop = Math.max(0, Math.sin(t * 5.2));
+      j.group.position.set(9, hop * 0.35, shore + 0.9 + Math.sin(ph * Math.PI) * 1.2);
+      j.group.rotation.y = Math.PI * 0.15;
+      j.stride(0, 0);
+      j.jump(hop);
+    },
+  });
+  // Two splashing in the shallows, a little further out on the sand line.
+  for (let i = 0; i < 2; i++) {
+    const k = kid(r);
+    const x0 = -14 + i * 4;
+    out.push({
+      group: k.group,
+      tick: (dt, t) => {
+        const tt = t * 1.6 + i * 2;
+        k.group.position.set(x0 + Math.sin(tt * 0.5) * 2, 0, shore + 1.6 + Math.cos(tt * 0.5) * 0.8);
+        k.group.rotation.y = Math.atan2(Math.cos(tt * 0.5), -Math.sin(tt * 0.5) * 0.4);
+        k.stride(tt * 2.2, 0.7);
+      },
+    });
+  }
+  return out;
+}
+
 function buildCourt(g, map, dims, scene) {
   const { D, CW } = dims;
   const ticks = [];
   const ct = courtTexture(map, dims);
-  let groundMat, sky, fogC = 0x000000, fogN = 40, fogF = 160, hemi, sunC = 0xffffff, sunI = 1.0, gravity = 7.5;
+  let groundMat, sky, fogC = 0x000000, fogN = 40, fogF = 160, hemi, sunC = 0xffffff, sunI = 1.0, gravity = 7.5, groundBox = null;
 
   if (map.id === 'neon') {
     sky = skyDome([[0, '#05040c'], [0.5, '#0b0820'], [0.56, '#2a1452'], [1, '#05040c']]);
@@ -398,13 +498,52 @@ function buildCourt(g, map, dims, scene) {
     }
   } else if (map.id === 'ocean') {
     sky = skyDome([[0, '#cfe7ff'], [0.5, '#bfe4ff'], [0.55, '#7cc4ff'], [1, '#2f7fe0']]);
-    groundMat = new THREE.MeshStandardMaterial({ map: grainTex('#e6d2a0', ['#d2ba84', '#f2e4bc', '#c9ad78'], 43, [24, 24]), roughness: 1 });
-    hemi = [0xdff2ff, 0xc9b080, 1.0]; sunI = 1.5; fogC = 0xcfe7ff; fogN = 60; fogF = 200;
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(400, 400, 1, 1), new THREE.MeshStandardMaterial({ color: 0x1f8fd0, roughness: 0.15, metalness: 0.3, emissive: 0x0a3a60, emissiveIntensity: 0.4 }));
-    sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.05, -D / 2 - 40);
+    groundMat = new THREE.MeshStandardMaterial({ map: grainTex('#e6d2a0', ['#d2ba84', '#f2e4bc', '#c9ad78'], 43, [14, 6]), roughness: 1 });
+    hemi = [0xdff2ff, 0xc9b080, 1.0]; sunI = 1.5; fogC = 0xcfe7ff; fogN = 70; fogF = 230;
+    // The beach ends at a shoreline behind the far end of the court and the
+    // sea runs out to the horizon from there, so the two never overlap. The
+    // waves are drawn on the water and roll in; the surface itself stays put.
+    const shore = -D - 14;
+    groundBox = { w: 160, near: 30, far: shore };
+    const waves = canvasTex(256, 256, (c, w, h) => {
+      const r = rng(5);
+      const gr = c.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, '#1b7fc4'); gr.addColorStop(1, '#2596d8');
+      c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 70; i++) {
+        c.strokeStyle = `rgba(255,255,255,${(0.08 + r() * 0.22).toFixed(2)})`; c.lineWidth = 1 + r() * 2;
+        const y = r() * h, x = r() * w, len = 20 + r() * 60;
+        c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + len / 2, y - 3, x + len, y); c.stroke();
+      }
+    }, [30, 24]);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(700, 420), new THREE.MeshStandardMaterial({ map: waves, roughness: 0.25, metalness: 0.2, emissive: 0x0a3a60, emissiveIntensity: 0.35 }));
+    sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.2, shore - 210);
     g.add(sea);
+    // Wet sand, and foam that rolls up the beach and slides back.
+    const wet = new THREE.Mesh(new THREE.PlaneGeometry(160, 3), new THREE.MeshStandardMaterial({ color: 0xbfa676, roughness: 0.6 }));
+    wet.rotation.x = -Math.PI / 2; wet.position.set(0, 0.01, shore + 1.5);
+    g.add(wet);
+    const foamTex = canvasTex(256, 32, (c, w, h) => {
+      const r = rng(9);
+      c.clearRect(0, 0, w, h);
+      for (let i = 0; i < 220; i++) { c.fillStyle = `rgba(255,255,255,${(0.3 + r() * 0.6).toFixed(2)})`; c.beginPath(); c.arc(r() * w, h * 0.5 + (r() - 0.5) * h * 0.7, 1 + r() * 3, 0, 7); c.fill(); }
+    }, [20, 1]);
+    const foams = [0, 1].map((i) => {
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(160, 1.6), new THREE.MeshBasicMaterial({ map: foamTex, transparent: true, depthWrite: false }));
+      f.rotation.x = -Math.PI / 2;
+      g.add(f);
+      return f;
+    });
+    ticks.push((dt, t) => {
+      waves.offset.y += dt * 0.012; waves.offset.x = Math.sin(t * 0.2) * 0.02;
+      foams.forEach((f, i) => {
+        const ph = (t * 0.18 + i * 0.5) % 1;                 // a wave comes in, then drains away
+        f.position.set(0, 0.03 + i * 0.015, shore + 0.5 + Math.sin(ph * Math.PI) * 2.4);
+        f.material.opacity = Math.sin(ph * Math.PI) * 0.9;
+      });
+    });
     const sun = new THREE.Mesh(new THREE.SphereGeometry(6, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff6d0, fog: false }));
-    sun.position.set(40, 45, -120); g.add(sun);
+    sun.position.set(40, 45, -160); g.add(sun);
     const r = rng(23);
     for (let i = 0; i < 9; i++) {
       const p = palm(r);
@@ -412,8 +551,8 @@ function buildCourt(g, map, dims, scene) {
       p.position.set(side * (CW + 5 + r() * 5), 0, 3 - r() * (D + 8));
       g.add(p);
     }
-    // Waves rolling in.
-    ticks.push((dt, t) => { sea.position.y = -0.05 + Math.sin(t * 0.8) * 0.04; });
+    // Kids playing down by the water.
+    for (const k of beachKids(shore, rng(77))) { g.add(k.group); ticks.push(k.tick); }
   } else if (map.id === 'volcano') {
     sky = skyDome([[0, '#1a0805'], [0.5, '#6a1d0c'], [0.56, '#c9461a'], [0.7, '#4a1408'], [1, '#120605']]);
     groundMat = new THREE.MeshStandardMaterial({ map: grainTex('#2a1d18', ['#3a2a22', '#1a110d'], 45, [20, 20]), roughness: 1 });
@@ -453,8 +592,9 @@ function buildCourt(g, map, dims, scene) {
   const sun = new THREE.DirectionalLight(sunC, sunI);
   sun.position.set(6, 14, 6); sun.target.position.set(0, 0, -D / 2);
   g.add(sun, sun.target);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), groundMat);
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.01, -D / 2);
+  const gb = groundBox || { w: 260, near: 130 - D / 2, far: -130 - D / 2 };
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(gb.w, gb.near - gb.far), groundMat);
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.01, (gb.near + gb.far) / 2);
   g.add(ground);
   const court = new THREE.Mesh(new THREE.PlaneGeometry(ct.size[0], ct.size[1]), new THREE.MeshStandardMaterial({
     map: ct.tex, roughness: map.id === 'space' ? 0.4 : 0.9, metalness: map.id === 'space' ? 0.4 : 0,
