@@ -1130,7 +1130,72 @@ const Art = (() => {
     return s;
   };
 
+  /* ---- scene: Tunnel Volley ---------------------------------------- */
+  /* Straight down the neon tunnel: rings shrinking to the far end, the ball
+     curving away with the depth ring riding the walls beside it, the CPU's
+     paddle waiting at the back and your own see-through paddle up front. */
+
+  const tunnelScene = (w, h, focal, ns) => {
+    const tall = h > w;
+    const vx = w * (tall ? 0.5 : focal), vy = h * 0.47;
+    const mw = w * 1.08, mh = h * 1.08;
+    // Where a ring at depth t (0 = your paddle, 1 = the far end) sits.
+    const at = (t) => {
+      const k = 1 / (1 + t * 5.5);
+      return { k, cx: vx + (w / 2 - vx) * k, cy: vy + (h / 2 - vy) * k, w: mw * k, h: mh * k };
+    };
+    const pt = (t, x, y) => { const r = at(t); return [r.cx + x * r.w / 2, r.cy - y * r.h / 2]; };
+    const rect = (t, stroke, sw, attr = '') => {
+      const r = at(t);
+      return `<rect x="${(r.cx - r.w / 2).toFixed(1)}" y="${(r.cy - r.h / 2).toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${sw}"${attr}/>`;
+    };
+    const line = ([x1, y1], [x2, y2], attr) =>
+      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"${attr}/>`;
+    const u = Math.min(w, h) / 100;
+    let s = `<defs>
+      <radialGradient id="${ns}-tv-glow">
+        <stop offset="0%" stop-color="#35e0ff" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="#35e0ff" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="${ns}-tv-ball">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+        <stop offset="35%" stop-color="#9ff4ff" stop-opacity="0.45"/>
+        <stop offset="100%" stop-color="#35e0ff" stop-opacity="0"/>
+      </radialGradient>
+    </defs>`;
+    s += R(0, 0, w, h, '#03040a');
+    s += `<ellipse cx="${vx}" cy="${vy}" rx="${w * 0.4}" ry="${h * 0.4}" fill="url(#${ns}-tv-glow)" opacity="0.5"/>`;
+    // Rails along the four walls.
+    const rail = ' stroke="#35e0ff" stroke-width="1" opacity="0.3"';
+    for (let i = 0; i <= 8; i++) { const x = -1 + i / 4; s += line(pt(0, x, -1), pt(1, x, -1), rail) + line(pt(0, x, 1), pt(1, x, 1), rail); }
+    for (let j = 1; j < 6; j++) { const y = -1 + j / 3; s += line(pt(0, -1, y), pt(1, -1, y), rail) + line(pt(0, 1, y), pt(1, 1, y), rail); }
+    // A ring every metre, fading with depth.
+    for (let i = 1; i < 14; i++) s += rect(i / 14, '#35e0ff', 1.2, ` opacity="${(0.6 - i * 0.035).toFixed(2)}"`);
+    s += rect(1, '#35e0ff', u * 0.6);
+    // The CPU's paddle at the far end.
+    const f = at(1), fh = f.h * 0.267, fw = fh * 1.375, [fx, fy] = pt(1, -0.3, 0.25);
+    s += `<rect x="${fx - fw / 2}" y="${fy - fh / 2}" width="${fw}" height="${fh}" fill="#ff6a5a" fill-opacity="0.35" stroke="#ff6a5a" stroke-width="${u * 0.4}"/>`;
+    // The ball, mid-flight, curving away, with the depth ring beside it.
+    const bt = 0.42, b = at(bt);
+    s += rect(bt, '#ffffff', u * 0.45, ' opacity="0.85"');
+    const [bx, by] = pt(bt, 0.32, -0.12), br = h * 0.075 * b.k;
+    for (let j = 6; j >= 1; j--) {
+      const t = bt - j * 0.04, [tx, ty] = pt(t, 0.32 + j * 0.05 + j * j * 0.012, -0.12 - j * 0.03);
+      s += `<circle cx="${tx}" cy="${ty}" r="${h * 0.075 * at(t).k * (1 - j * 0.08)}" fill="#ff3df0" opacity="${(0.32 - j * 0.045).toFixed(2)}"/>`;
+    }
+    s += `<ellipse cx="${bx}" cy="${b.cy + b.h / 2}" rx="${br * 1.3}" ry="${br * 0.35}" fill="#35e0ff" opacity="0.7"/>`;
+    s += `<ellipse cx="${b.cx + b.w / 2}" cy="${by}" rx="${br * 0.35}" ry="${br * 1.3}" fill="#35e0ff" opacity="0.7"/>`;
+    s += `<circle cx="${bx}" cy="${by}" r="${br * 4}" fill="url(#${ns}-tv-ball)" class="pulse-slow"/>`;
+    s += `<circle cx="${bx}" cy="${by}" r="${br}" fill="#ffffff"/>`;
+    // Your own paddle, see-through, close up in the corner.
+    const n = at(0), nh = n.h * 0.267, nw = nh * 1.375, [nx, ny] = pt(0, tall ? 0.15 : 0.5, -0.3);
+    s += `<rect x="${nx - nw / 2}" y="${ny - nh / 2}" width="${nw}" height="${nh}" fill="#9ff4ff" fill-opacity="0.08" stroke="#9ff4ff" stroke-width="${u * 0.9}"/>`;
+    s += R(nx - nw * 0.11, ny - u * 0.25, nw * 0.22, u * 0.5, '#9ff4ff') + R(nx - u * 0.25, ny - nh * 0.15, u * 0.5, nh * 0.3, '#9ff4ff');
+    return s;
+  };
+
   const SCENES = {
+    'tunnel-volley': tunnelScene,
     'octant-vanguard': octantScene,
     'eyes': eyesScene,
     'patrol-rush': patrolScene,
@@ -1509,6 +1574,22 @@ const Art = (() => {
         <rect x="27" y="40" width="10" height="4" fill="#e8e4d0"/>
         <rect x="15" y="46" width="7" height="5" fill="#08090c"/>
         <rect x="42" y="46" width="7" height="5" fill="#08090c"/>
+      </svg>`;
+    }
+    if (id === 'tunnel-volley') {
+      /* Three rings down the tunnel, the far paddle, and the ball coming back. */
+      return `<svg viewBox="0 0 ${s} ${s}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" aria-hidden="true">
+        <rect width="${s}" height="${s}" rx="10" fill="#03040a"/>
+        <line x1="7" y1="11" x2="25" y2="26" stroke="#35e0ff" stroke-width="1" opacity="0.5"/>
+        <line x1="57" y1="11" x2="39" y2="26" stroke="#35e0ff" stroke-width="1" opacity="0.5"/>
+        <line x1="7" y1="53" x2="25" y2="38" stroke="#35e0ff" stroke-width="1" opacity="0.5"/>
+        <line x1="57" y1="53" x2="39" y2="38" stroke="#35e0ff" stroke-width="1" opacity="0.5"/>
+        <rect x="7" y="11" width="50" height="42" fill="none" stroke="#35e0ff" stroke-width="3"/>
+        <rect x="17" y="19" width="30" height="26" fill="none" stroke="#35e0ff" stroke-width="2" opacity="0.6"/>
+        <rect x="25" y="26" width="14" height="12" fill="none" stroke="#35e0ff" stroke-width="1" opacity="0.45"/>
+        <rect x="27" y="28" width="6" height="5" fill="#ff6a5a"/>
+        <rect x="35" y="33" width="9" height="9" fill="#ff3df0" opacity="0.3"/>
+        <rect x="38" y="35" width="7" height="7" fill="#ffffff"/>
       </svg>`;
     }
     if (id === 'octant-vanguard') {

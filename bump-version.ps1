@@ -18,6 +18,7 @@ $pages = @(
     "roaminals/index.html",
     "roaminals/art-book.html",
     "octant-vanguard/index.html",
+    "tunnel-volley/index.html",
     "demos/rip-and-go/index.html",
     "demos/rip-and-go/lab.html"
 )

@@ -834,6 +834,57 @@ const GAMES = [
     ],
   },
   {
+    id: 'tunnel-volley',
+    rating: 'everyone',
+    title: 'Tunnel Volley',
+    suffix: '',
+    tagline: 'Curve the ball. Beat the CPU.',
+    url: './tunnel-volley/index.html',
+    developer: 'Thirsty Bear Studios',
+    released: '2026',
+    accent: '#35e0ff',
+    accentDark: '#04121a',
+    genres: ['Sports', 'Arcade', '3D'],
+    short:
+      'Paddle ball in 3D. Knock the ball down a glowing tunnel, bend it with curve shots, ' +
+      'and make the CPU miss, or take on a friend in split screen.',
+    about: [
+      'You look down a neon tunnel from behind your own see-through paddle. The ball flies ' +
+      'away from you to the far end and back, bouncing off all four walls on the way. A ' +
+      'glowing ring slides along the walls at the ball’s depth, so you can always tell how ' +
+      'close it is.',
+      'Move the paddle as you hit and the ball curves. Hit it with the edge and it goes off ' +
+      'at a sharper angle. That is how you beat the CPU: early on it cannot read curve at ' +
+      'all, and later it reads it but still finds a curved shot harder than a straight one.',
+      'Arcade is one player against the CPU. Make it miss three times to clear a level; every ' +
+      'level is faster, the tunnel changes colour, and the CPU gets sharper and starts curving ' +
+      'its own shots. You have five lives, and clearing a level gives one back.',
+      'Versus is two players on one screen, split down the middle. Each of you sees the tunnel ' +
+      'from behind your own paddle, and the first to seven wins.',
+    ],
+    features: [
+      'Arcade: endless levels against the CPU',
+      '2-player split-screen versus',
+      'Curve shots',
+      'Mouse, keyboard or controller',
+      'Touch controls',
+      'Best score saved',
+    ],
+    controls: [
+      ['Mouse', 'Steer your paddle'],
+      ['Arrows / W A S D', 'Steer with the keyboard'],
+      ['Click / Space', 'Serve'],
+      ['Esc / P', 'Pause'],
+      ['M', 'Sound on or off'],
+      ['Versus', 'Player 1: W A S D and Space, or the mouse. Player 2: arrows and Enter, or a controller'],
+      ['Phone / tablet', 'Drag anywhere to steer, tap to serve. In Versus each player drags on their own half'],
+    ],
+    notes: [
+      'It loads its 3D engine from the internet when it starts, so wifi that blocks CDNs will leave it blank.',
+      'Your best Arcade score is saved in this browser, on this device.',
+    ],
+  },
+  {
     id: 'laser-tag',
     collection: 'dinorun',
     rating: 'e10',
