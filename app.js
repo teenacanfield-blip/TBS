@@ -68,11 +68,10 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const byId = (id) => GAMES.find((g) => g.id === id);
-const byDemo = (id) => DEMOS.find((d) => d.id === id);
 
 /* --------------------------------------------------------- age ratings */
 
-/* Every game and demo carries a `rating` id from the RATINGS list in games.js.
+/* Every game carries a `rating` id from the RATINGS list in games.js.
    Anything that somehow does not comes back as Unrated rather than being
    quietly waved through as Everyone — the safe way round for a label whose
    whole job is telling a parent what is in a game. */
@@ -88,10 +87,8 @@ const ratingOf = (entry) =>
 // Youngest first, which is the order the tabs run in.
 const ratingsInOrder = () => RATINGS.slice().sort((a, b) => a.min - b.min);
 
-// Everything on the shelf, games and demos together, as one list to filter.
-const everything = () =>
-  [...GAMES.map((g) => ({ kind: 'game', entry: g })),
-   ...DEMOS.map((d) => ({ kind: 'demo', entry: d }))];
+// Everything on the shelf, as one list to filter.
+const everything = () => GAMES.map((g) => ({ kind: 'game', entry: g }));
 
 const atRating = (id) =>
   id === 'all' ? everything() : everything().filter(({ entry }) => ratingOf(entry).id === id);
@@ -131,77 +128,6 @@ function ratingPanel(entry) {
         <a href="#/rated/${esc(r.id)}" style="color:var(--accent)">See everything rated this</a>
       </p>
     </div>`;
-}
-
-/* ------------------------------------------------------- finding demos */
-
-/* Nobody should have to type a path to play a demo. Drop the demo in a folder
-   named after it and the hub finds it on its own: on load it quietly checks the
-   handful of places a demo could reasonably be, and the first file that
-   actually answers becomes that demo's Play button.
-   Setting `url` in games.js still wins, for anything in an odd place. */
-
-const found = {};   // demo id -> the path that answered
-
-/* People do not name folders the way an id is written. `Ninja Wing Wing` might
-   be sitting in `NinjaWingWing`, `ninja-wing-wing` or `Ninja Wing Wing`, so all
-   of those count as the same demo. */
-function demoFolders(d) {
-  const slug = d.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const squashed = d.title.replace(/[^A-Za-z0-9]+/g, '');       // NinjaWingWing
-  return [...new Set([d.folder, d.id, slug, squashed, d.title].filter(Boolean))];
-}
-
-/* Ordered most-likely-first and kept short on purpose: every candidate that is
-   not there costs a 404, and this runs on every page load for any demo still
-   missing.
-
-   Both `./` and `../` are tried so the hub keeps working wherever it is put —
-   at the top of the site, which is where it lives now, or one folder down. */
-function demoCandidates(d) {
-  const folders = demoFolders(d);
-  const out = [];
-
-  // The obvious place first: demos/<name>/index.html, then beside the hub.
-  for (const folder of folders) {
-    out.push(`./demos/${folder}/index.html`);
-    out.push(`../demos/${folder}/index.html`);
-    out.push(`./${folder}/index.html`);
-    out.push(`../${folder}/index.html`);
-  }
-  // Then the other names a main file gets given, for the first folder only.
-  for (const file of ['game.html', 'play.html']) {
-    out.push(`./demos/${folders[0]}/${file}`);
-    out.push(`../demos/${folders[0]}/${file}`);
-  }
-
-  return [...new Set(out)].map(encodeURI);
-}
-
-const demoUrl = (d) => d.url || found[d.id] || '';
-
-async function discoverDemos() {
-  let anyFound = false;
-
-  await Promise.all(DEMOS.map(async (d) => {
-    if (d.url) return;
-    for (const path of demoCandidates(d)) {
-      try {
-        // A plain GET, not HEAD: some small static servers (including the dev
-        // server in .claude/) answer HEAD with a 500. Only the demo's HTML
-        // entry point is fetched, which is a few hundred bytes.
-        const res = await fetch(path);
-        if (res.ok) { found[d.id] = path; anyFound = true; return; }
-      } catch (e) {
-        // Opening index.html straight off the disk (file://) blocks these
-        // checks. Nothing is broken — the demo just cannot be auto-found, and
-        // the page says so.
-        return;
-      }
-    }
-  }));
-
-  if (anyFound) render();
 }
 
 /* --------------------------------------------------------------- reviews */
@@ -343,7 +269,7 @@ function postForm(key, what) {
 }
 
 // The whole review box: the score so far, the form, and everything posted.
-// `key` is a game or demo id, so both kinds of page can use the same block.
+// `key` is a game id, so both kinds of page can use the same block.
 function reviewBlock(key, what) {
   if (LIVE) ensureReviews(key);
   const slot = LIVE ? liveSlot(key) : null;
@@ -429,7 +355,7 @@ function invalidateCommunity() {
   Object.keys(com).forEach((k) => { com[k] = { state: 'idle', list: [], error: '' }; });
 }
 
-// A submitted game, drawn like the demo cards so the tab does not look bolted
+// A submitted game, drawn like the game cards so the tab does not look bolted
 // on. There is no cover art to draw, so the accent colour is the cover.
 function communityCard(g) {
   return `
@@ -678,28 +604,6 @@ function card(g) {
   </button>`;
 }
 
-function demoCard(d) {
-  const n = reviewsFor(d.id).length;
-  return `
-  <button class="card" data-demo="${d.id}" style="--accent:${d.accent};--accent-ink:${d.accentDark}"
-          aria-label="${esc(d.title)}">
-    <div class="card-art">
-      ${Art.demoCapsule(d)}
-      ${demoUrl(d) ? `<div class="card-play"><span>${ICON.play}</span></div>` : ''}
-    </div>
-    <span class="card-badge">${demoUrl(d) ? 'Demo' : 'Soon'}</span>
-    <div class="card-body">
-      <div class="card-title">${pixTitle(d.title, 3, 12)}</div>
-      <div class="card-tag">${esc(d.tagline)}</div>
-      <div class="card-meta">
-        ${ratingPill(d)}
-        ${n ? `${starRow(averageStars(d.id))}<span>${n}</span>`
-            : '<span>No reviews yet</span>'}
-      </div>
-    </div>
-  </button>`;
-}
-
 /* ----------------------------------------------------------- dinorun tab */
 /* The dinorun.games titles: the finished ones are GAMES entries marked
    `collection: 'dinorun'`, and the ones still being made are DINORUN_SOON
@@ -745,109 +649,6 @@ function viewDinorun(q) {
   </div>`;
 }
 
-function viewDemos(q) {
-  const list = q ? DEMOS.filter((d) =>
-    (d.title + ' ' + d.tagline + ' ' + d.blurb).toLowerCase().includes(q.toLowerCase())) : DEMOS;
-
-  if (q && !list.length) return empty(q);
-
-  // Everything anyone has said about any demo, newest first.
-  const latest = DEMOS.flatMap((d) => reviewsFor(d.id).map((r) => ({ ...r, demo: d })))
-    .sort((a, b) => b.ts - a.ts).slice(0, 4);
-
-  return `
-  <div class="wrap">
-    <div class="sec-head" style="margin-bottom:6px">
-      <h1>${pixTitle('Demos', 5)}</h1>
-      <span class="sub">${DEMOS.length} works in progress</span>
-    </div>
-    <p style="margin:0 0 22px;color:var(--text-dim);max-width:62ch">
-      Unfinished games, put up early on purpose. Open one and leave a review — say what works,
-      what does not, and what you want next.
-    </p>
-
-    <div class="grid">${list.map(demoCard).join('')}</div>
-
-    ${latest.length ? `
-    <section class="sec">
-      <div class="sec-head"><h2>${pixTitle('Latest reviews', 3)}</h2><span class="sub">across every demo</span></div>
-      <div class="rail">
-        ${latest.map((r) => `
-          <button class="rail-item" data-demo="${r.demo.id}" style="--accent:${r.demo.accent}">
-            <span class="rail-body" style="padding:14px 16px">
-              <span class="rv-meta">${starRow(r.stars)}<b>${esc(r.who || 'Player')}</b><span>on ${esc(r.demo.title)}</span></span>
-              ${r.text ? `<span style="color:var(--text-dim);font-size:13px">${esc(r.text.slice(0, 110))}${r.text.length > 110 ? '…' : ''}</span>` : ''}
-            </span>
-          </button>`).join('')}
-      </div>
-    </section>` : ''}
-  </div>`;
-}
-
-function viewDemo(id) {
-  const d = byDemo(id);
-  if (!d) return empty('');
-  const n = reviewsFor(d.id).length;
-
-  return `
-  <div class="wrap" style="--accent:${d.accent};--accent-ink:${d.accentDark}">
-    <button class="back" data-back>${ICON.back} Back</button>
-
-    <section class="hero detail-hero">
-      <div class="hero-art">${Art.demoHero(d)}</div>
-      <div class="hero-inner">
-        <span class="eyebrow">Demo · work in progress</span>
-        <h1>${pixTitle(d.title, 5, 13)}</h1>
-        <p class="hero-tag">${esc(d.tagline)} — ${esc(d.blurb)}</p>
-        <div class="row" style="margin-top:8px">
-          ${demoUrl(d)
-            ? `<button class="btn play" data-playdemo="${d.id}">${ICON.play} Play the demo</button>`
-            : `<span class="btn ghost" aria-disabled="true" style="cursor:default;opacity:.7">Not playable yet</span>`}
-          <span class="chip accent">${n ? `${averageStars(d.id).toFixed(1)} / 5 · ${n} review${n === 1 ? "" : "s"}` : "Be the first to review"}</span>
-          ${/* Same as a full game: anything a demo wants its own button for —
-                a sprite editor, a level maker. Optional. */ ''}
-          ${(d.extras || []).map((x) => `
-            <a class="btn ghost" href="${x.url}"${x.blank ? ' target="_blank" rel="noopener"' : ''}>${esc(x.label)}</a>`).join('')}
-        </div>
-      </div>
-    </section>
-
-    <div class="cols">
-      <div>
-        ${reviewBlock(d.id, d.title)}
-      </div>
-      <div>
-        <div class="panel">
-          <h3>Status</h3>
-          <dl class="kv">
-            <dt>Stage</dt><dd>${demoUrl(d) ? 'Playable demo' : 'In progress'}</dd>
-            <dt>Reviews</dt><dd>${n}</dd>
-            <dt>Review score</dt><dd>${n ? `${averageStars(d.id).toFixed(1)} / 5` : '—'}</dd>
-            <dt>Age rating</dt><dd>${ratingPill(d)} ${esc(ratingOf(d).label)}</dd>
-          </dl>
-        </div>
-        ${ratingPanel(d)}
-        <div class="panel">
-          <h3>Making it playable</h3>
-          ${demoUrl(d) ? `
-            <p style="font-size:13px;color:var(--text-mute);margin:0">
-              Found and running from <code>${esc(demoUrl(d))}</code>. Nothing to set up.
-            </p>` : `
-            <p style="font-size:13px;color:var(--text-mute);margin:0 0 10px">
-              Drop the demo into the <code>demos</code> folder, in a folder called
-              <b>${esc(d.id)}</b>, with an <code>index.html</code> inside it. The hub
-              finds it on the next reload and turns Play on — there is no path to type.
-            </p>
-            <p style="font-size:12px;color:var(--text-mute);margin:0">
-              It also checks ${demoFolders(d).slice(0, 2).map((f) => `<code>${esc(f)}</code>`).join(' and ')}
-              beside this folder.
-            </p>`}
-        </div>
-      </div>
-    </div>
-  </div>`;
-}
-
 /* ------------------------------------------------------------- sidebar */
 
 function renderSidebar() {
@@ -867,19 +668,6 @@ function renderSidebar() {
       <span class="side-star">${ICON.star}</span>
     </button>`;
   }).join('');
-
-  const hereDemo = location.hash.startsWith('#/demo/') ? location.hash.slice(7) : '';
-  list.innerHTML += `<div class="side-group">Demos</div>` + DEMOS.map((d) => `
-    <button class="side-item ${hereDemo === d.id ? 'on' : ''}" data-demo="${d.id}"
-            style="--accent:${d.accent}" title="${esc(d.title)}">
-      ${Art.demoIcon(d)}
-      <span class="side-body">
-        <span class="side-name">${esc(d.title)}</span>
-        <span class="side-sub">${reviewsFor(d.id).length
-          ? `${averageStars(d.id).toFixed(1)} / 5 · ${reviewsFor(d.id).length} review${reviewsFor(d.id).length === 1 ? '' : 's'}`
-          : demoUrl(d) ? 'Demo' : 'In progress'}</span>
-      </span>
-    </button>`).join('');
 
   document.getElementById('side-count').textContent = GAMES.length;
 
@@ -901,11 +689,8 @@ let featured = 0;
 
 function viewHome(q) {
   const list = filter(q);
-  const demoMatches = q
-    ? DEMOS.filter((d) => (d.title + ' ' + d.tagline + ' ' + d.blurb).toLowerCase().includes(q.toLowerCase()))
-    : DEMOS;
 
-  if (q && !list.length && !demoMatches.length) return empty(q);
+  if (q && !list.length) return empty(q);
 
   const g = list[Math.min(featured, list.length - 1)] || GAMES[0];
   const st = stats(g.id);
@@ -970,16 +755,6 @@ function viewHome(q) {
       <div class="grid">${list.map(card).join('')}</div>
     </section>` : ''}
 
-    ${demoMatches.length ? `
-    <section class="sec">
-      <div class="sec-head">
-        <h2>${pixTitle('Demos', 3)}</h2>
-        <span class="sub">${DEMOS.length} works in progress · leave a review</span>
-        <span style="margin-left:auto"></span>
-        <a class="btn ghost small" href="#/demos">See all</a>
-      </div>
-      <div class="grid">${demoMatches.slice(0, 6).map(demoCard).join('')}</div>
-    </section>` : ''}
   </div>`;
 }
 
@@ -1125,9 +900,7 @@ function viewGame(id) {
 
 /* -------------------------------------------------------- ratings view */
 
-/* One tab per age rating, plus All. Games and demos sit together here on
-   purpose: somebody checking what is suitable does not care which shelf a
-   thing came off. */
+/* One tab per age rating, plus All. */
 
 function ratingTabs(current) {
   const tabs = [{ id: 'all', label: 'All', short: '' }, ...ratingsInOrder()];
@@ -1158,13 +931,12 @@ function viewRatings(q, which) {
   }
 
   const games = list.filter((x) => x.kind === 'game');
-  const demos = list.filter((x) => x.kind === 'demo');
 
   return `
   <div class="wrap">
     <div class="sec-head" style="margin-bottom:6px">
       <h1>${pixTitle('Ratings', 5)}</h1>
-      <span class="sub">${everything().length} games and demos, labelled</span>
+      <span class="sub">${everything().length} games, labelled</span>
     </div>
     <p style="margin:0 0 20px;color:var(--text-dim);max-width:62ch">
       What is in each game, so you can tell at a glance whether it suits whoever is
@@ -1200,14 +972,6 @@ function viewRatings(q, which) {
         <div class="grid">${games.map((x) => card(x.entry)).join('')}</div>
       </section>` : ''}
 
-      ${demos.length ? `
-      <section class="sec">
-        <div class="sec-head">
-          <h2>${pixTitle('Demos', 3)}</h2>
-          <span class="sub">${demos.length} still being made</span>
-        </div>
-        <div class="grid">${demos.map((x) => demoCard(x.entry)).join('')}</div>
-      </section>` : ''}
     `}
   </div>`;
 }
@@ -1345,9 +1109,7 @@ const search = document.getElementById('search');
 function route() {
   const h = location.hash.replace(/^#\/?/, '');
   if (h.startsWith('game/')) return { name: 'game', id: h.slice(5) };
-  if (h.startsWith('demo/')) return { name: 'demo', id: h.slice(5) };
   if (h === 'library') return { name: 'library' };
-  if (h === 'demos') return { name: 'demos' };
   if (h === 'dinorun') return { name: 'dinorun' };
   if (h.startsWith('rated/')) return { name: 'ratings', id: h.slice(6) };
   if (h === 'rated' || h === 'ratings') return { name: 'ratings', id: 'all' };
@@ -1356,7 +1118,7 @@ function route() {
 }
 
 // Which top tab lights up for each view.
-const TAB_FOR = { game: 'library', library: 'library', demo: 'demos', demos: 'demos',
+const TAB_FOR = { game: 'library', library: 'library',
                   dinorun: 'dinorun', community: 'community', ratings: 'ratings', home: 'home' };
 
 function render() {
@@ -1365,9 +1127,7 @@ function render() {
 
   view.innerHTML =
     r.name === 'game' ? viewGame(r.id) :
-    r.name === 'demo' ? viewDemo(r.id) :
     r.name === 'library' ? viewLibrary(q) :
-    r.name === 'demos' ? viewDemos(q) :
     r.name === 'dinorun' ? viewDinorun(q) :
     r.name === 'community' ? viewCommunity(q) :
     r.name === 'ratings' ? viewRatings(q, r.id) :
@@ -1390,9 +1150,9 @@ function render() {
   /* The tab title, which is also what a bookmark and a history entry get
    * called. Every section used to be "Thirsty Bear Hub", so three bookmarks
    * came out identical and the back button gave no clue where it was going. */
-  const named = r.name === 'game' ? byId(r.id) : r.name === 'demo' ? byDemo(r.id) : null;
+  const named = r.name === 'game' ? byId(r.id) : null;
   const SECTION = {
-    library: 'Library', demos: 'Demos', dinorun: 'dinorungames.co', ratings: 'Ratings', community: 'Community',
+    library: 'Library', dinorun: 'dinorungames.co', ratings: 'Ratings', community: 'Community',
   };
   const where = named ? named.title : SECTION[r.name];
   document.title = where ? `${where} · Thirsty Bear Hub`
@@ -1502,16 +1262,6 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-
-  const demo = e.target.closest('[data-demo]');
-  if (demo) { location.hash = `#/demo/${demo.dataset.demo}`; return; }
-
-  const playDemo = e.target.closest('[data-playdemo]');
-  if (playDemo) {
-    const d = byDemo(playDemo.dataset.playdemo);
-    play(d.id, { ...d, url: demoUrl(d) });
-    return;
-  }
 
   const fav = e.target.closest('[data-fav]');
   if (fav) {
@@ -1781,12 +1531,11 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Typing while you are on a single game or demo page bounces you back out to
+// Typing while you are on a single game page bounces you back out to
 // the list you were searching, otherwise the results have nowhere to appear.
 search.addEventListener('input', () => {
   const r = route().name;
   if (r === 'game') location.hash = '#/library';
-  else if (r === 'demo') location.hash = '#/demos';
   else render();
 });
 
@@ -1859,4 +1608,3 @@ document.getElementById('player-exit-icon').innerHTML = ICON.back;
 document.getElementById('player-pop').innerHTML = ICON.pop;
 
 render();
-discoverDemos();

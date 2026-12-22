@@ -132,7 +132,7 @@ do not exactly match what is in *Custom domain*.
 yet, or the records are still proxied. Give it an hour, and check the clouds are
 grey.
 
-**The four 3D demos are blank, everything else works.** Those load `three.js`
+**Big Swing Bonanza is blank, everything else works.** It loads `three.js`
 from a CDN. The network is blocking it — see `demos/README.md`.
 
 ## Being found on Google

@@ -32,17 +32,6 @@ pinned. All of it lives in your own browser (`localStorage`), on your own
 device. There is no account and no server, so nothing is shared between people
 or between browsers, and clearing browser data resets it.
 
-## Demos
-
-The six demos in the **Demos** tab each get their own page with a review box —
-stars, a name, and a comment — so people can tell you what they think before a
-game is finished. Reviews are saved in the reader's own browser.
-
-You never type a path for a demo. Put it in `demos/<name>/index.html`, where
-`<name>` is the demo's `id` from `games.js`, and the hub finds it on the next
-reload and turns its Play button on. See `demos/README.md` for the list of
-folder names.
-
 ## Adding a game
 
 1. Put the game in its own folder here, so nothing it does can touch the other
@@ -83,10 +72,8 @@ That is the whole job. Nothing else needs editing.
 
 ## Age ratings
 
-Every game and demo carries an age rating, and the **Ratings** tab is one tab
-per rating — All, Everyone, Everyone 10+, Teen, Adult — showing games and demos
-together, because somebody checking what is suitable does not care which shelf
-a thing came off.
+Every game carries an age rating, and the **Ratings** tab is one tab per
+rating — All, Everyone, Everyone 10+, Teen, Adult.
 
 The four ratings are defined at the top of `games.js`, in `RATINGS`. Each one
 has a letter for the little box, an age, and a sentence saying what it means.
