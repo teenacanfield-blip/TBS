@@ -3,21 +3,26 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="color-scheme" content="dark" />
-<title>Thirsty Bear Hub — free browser games by Thirsty Bear Studios</title>
-<meta name="description" content="Play The 13 Dynasties and Ugg &amp; the Undersaucer free in your browser — no download, no account, nothing to install." />
+<meta name="color-scheme" content="light" />
+<title>Thirsty Bear Studios — games, news and what is next</title>
+<meta name="description" content="Thirsty Bear Studios makes free pixel-art games you play in your browser. Play Last of the Fallen, read the latest news, and see what is coming next." />
 
 <!-- What a link to the hub looks like when it is pasted into a chat. -->
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="Thirsty Bear Hub" />
-<meta property="og:title" content="Thirsty Bear Hub" />
-<meta property="og:description" content="Free browser games by Thirsty Bear Studios. Nothing to install." />
+<meta property="og:site_name" content="Thirsty Bear Studios" />
+<meta property="og:title" content="Thirsty Bear Studios" />
+<meta property="og:description" content="Free browser games, studio news, and what we are making next. Now playing: Last of the Fallen." />
 <meta name="twitter:card" content="summary" />
 
 <!-- The bear, as a tab icon. Inline so there is no extra file to lose. -->
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230a0d13'/%3E%3Crect x='2' y='2' width='3' height='3' fill='%235c3b21'/%3E%3Crect x='11' y='2' width='3' height='3' fill='%235c3b21'/%3E%3Crect x='3' y='3' width='10' height='10' fill='%2396663f'/%3E%3Crect x='5' y='6' width='2' height='2' fill='%23241a12'/%3E%3Crect x='9' y='6' width='2' height='2' fill='%23241a12'/%3E%3Crect x='5' y='9' width='6' height='4' fill='%23d7b189'/%3E%3Crect x='7' y='9' width='2' height='2' fill='%23241a12'/%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' rx='3' fill='%23f4f3ef'/%3E%3Crect x='2' y='2' width='3' height='3' fill='%235c3b21'/%3E%3Crect x='11' y='2' width='3' height='3' fill='%235c3b21'/%3E%3Crect x='3' y='3' width='10' height='10' fill='%2396663f'/%3E%3Crect x='5' y='6' width='2' height='2' fill='%23241a12'/%3E%3Crect x='9' y='6' width='2' height='2' fill='%23241a12'/%3E%3Crect x='5' y='9' width='6' height='4' fill='%23d7b189'/%3E%3Crect x='7' y='9' width='2' height='2' fill='%23241a12'/%3E%3C/svg%3E" />
 
-<link rel="stylesheet" href="style.css?v=52" />
+<!-- Inter for reading, Inter Tight for headlines. If they cannot load, the
+     system font stands in and nothing else changes. -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&display=swap" />
+<link rel="stylesheet" href="style.css?v=55" />
 </head>
 <body>
 
@@ -25,17 +30,12 @@
      with a keyboard means tabbing past every game in the sidebar first. -->
 <a class="skip-link" href="#view">Skip to content</a>
 
-<header class="topbar">
-  <button id="side-toggle" class="icon-btn" aria-label="Show library" aria-expanded="false">
-    <svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true">
-      <rect y="0" width="7" height="1"/><rect y="3" width="7" height="1"/><rect y="6" width="7" height="1"/>
-    </svg>
-  </button>
-
-  <a class="brand" href="#/home">
-    <span class="brand-mark" aria-hidden="true">
-      <!-- The bear, thirsty. Drawn on a 16x16 grid like everything else. -->
-      <svg viewBox="0 0 16 16" shape-rendering="crispEdges">
+<div class="shell">
+  <!-- The side bar: the bear, then one icon per section. On a phone it moves
+       to a bar along the bottom of the screen. -->
+  <aside class="sidenav">
+    <a class="side-brand" href="#/home" aria-label="Thirsty Bear Studios home">
+      <svg class="bear" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
         <rect x="2" y="2" width="3" height="3" fill="#5c3b21"/>
         <rect x="11" y="2" width="3" height="3" fill="#5c3b21"/>
         <rect x="3" y="3" width="10" height="10" fill="#96663f"/>
@@ -47,47 +47,69 @@
         <rect x="11" y="7" width="5" height="8" fill="#7ce6ff"/>
         <rect x="11" y="7" width="5" height="2" fill="#c9f6ff"/>
       </svg>
-    </span>
-    <!-- Filled in by app.js with the same pixel letters the titles use. -->
-    <span class="brand-text" id="brand-text"></span>
-  </a>
-
-  <nav class="tabs" aria-label="Sections">
-    <a href="#/home" data-tab="home">Home</a>
-    <a href="#/library" data-tab="library">Library</a>
-    <a href="#/dinorun" data-tab="dinorun">dinorungames.co</a>
-    <a href="#/rated/all" data-tab="ratings">Ratings</a>
-    <a href="#/community" data-tab="community">Community</a>
-  </nav>
-
-  <div class="search">
-    <svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
-      <rect x="1" y="0" width="4" height="1"/><rect x="0" y="1" width="1" height="4"/>
-      <rect x="5" y="1" width="1" height="4"/><rect x="1" y="5" width="4" height="1"/>
-      <rect x="5" y="5" width="1" height="1"/><rect x="6" y="6" width="1" height="1"/>
-      <rect x="7" y="7" width="1" height="1"/>
-    </svg>
-    <input id="search" type="search" placeholder="Search games" aria-label="Search games" autocomplete="off" spellcheck="false" />
-  </div>
-
-  <div class="who" id="who" title="Your stats live in this browser only">
-    <span class="who-dot" aria-hidden="true"></span>
-    <span id="who-text">Player</span>
-  </div>
-</header>
-
-<div class="shell">
-  <aside class="sidebar" id="sidebar" aria-label="Library">
-    <div class="side-head">
-      <span>Library</span>
-      <span class="side-count" id="side-count"></span>
-    </div>
-    <div class="side-list" id="side-list"></div>
-    <div class="side-foot" id="side-foot"></div>
+    </a>
+    <nav class="tabs side-items" aria-label="Sections">
+      <a href="#/home" data-tab="home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>
+        <span class="lbl">Home</span>
+      </a>
+      <a href="#/news" data-tab="news">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a1 1 0 0 1 1 1v14a1.5 1.5 0 0 0 3 0V9h-3"/><path d="M5 4v15.5A1.5 1.5 0 0 0 6.5 21H18.5"/><path d="M8 8h6M8 11.5h6M8 15h4"/></svg>
+        <span class="lbl">News</span>
+        <span class="count" id="news-count" hidden></span>
+      </a>
+      <a href="#/library" data-tab="library">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="4" height="16" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><path d="m15.6 5.6 3.4-.9 3.2 14.6-3.4.9z"/></svg>
+        <span class="lbl">Library</span>
+        <span class="count" id="lib-count"></span>
+      </a>
+      <a href="#/dinorun" data-tab="dinorun" title="dinorungames.co">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9h10a4 4 0 0 1 4 4v1.5a3.5 3.5 0 0 1-6.2 2.2L13.5 15h-3l-1.3 1.7A3.5 3.5 0 0 1 3 14.5V13a4 4 0 0 1 4-4z"/><path d="M7.5 11.5v3M6 13h3"/><circle cx="16" cy="12" r=".6"/><circle cx="18" cy="14" r=".6"/></svg>
+        <span class="lbl">Dinorun</span>
+      </a>
+      <a href="#/rated/all" data-tab="ratings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg>
+        <span class="lbl">Ratings</span>
+      </a>
+      <a href="#/community" data-tab="community">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/></svg>
+        <span class="lbl">Community</span>
+      </a>
+    </nav>
+    <a class="side-powered" href="#/news" title="Studio news">made by <b>Thirsty Bear</b><b>Studios</b></a>
   </aside>
-  <div class="scrim" id="scrim" hidden></div>
 
-  <main id="view" class="view" tabindex="-1"></main>
+  <div class="main-col">
+    <header class="topbar">
+      <a class="brand" href="#/home" aria-label="Thirsty Bear Studios home">
+        <!-- The bear again, for phones, where the side bar is along the bottom. -->
+        <svg class="bear top-bear" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="2" y="2" width="3" height="3" fill="#5c3b21"/><rect x="11" y="2" width="3" height="3" fill="#5c3b21"/>
+          <rect x="3" y="3" width="10" height="10" fill="#96663f"/><rect x="2" y="5" width="12" height="6" fill="#96663f"/>
+          <rect x="5" y="6" width="2" height="2" fill="#241a12"/><rect x="9" y="6" width="2" height="2" fill="#241a12"/>
+          <rect x="5" y="9" width="6" height="4" fill="#d7b189"/><rect x="7" y="9" width="2" height="2" fill="#241a12"/>
+          <rect x="11" y="7" width="5" height="8" fill="#7ce6ff"/><rect x="11" y="7" width="5" height="2" fill="#c9f6ff"/>
+        </svg>
+        <!-- Filled in by app.js with pixel letters. -->
+        <span class="brand-text" id="brand-text"></span>
+      </a>
+
+      <div class="who" id="who" title="Your stats live in this browser only">
+        <span class="who-dot" aria-hidden="true"></span>
+        <span id="who-text">Player</span>
+      </div>
+
+      <div class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+        <input id="search" type="search" placeholder="Search games and news…  ( / )" aria-label="Search games and news" autocomplete="off" spellcheck="false" />
+      </div>
+
+      <!-- Points at the studio's featured game; app.js fills it in. -->
+      <button class="btn primary top-play" id="top-play" hidden></button>
+    </header>
+
+    <main id="view" class="view" tabindex="-1"></main>
+  </div>
 </div>
 
 <!-- The game itself, played in place — like hitting Play in a launcher. -->
@@ -116,12 +138,15 @@
   </div>
 </dialog>
 
-<script src="art.js?v=52"></script>
-<script src="games.js?v=53"></script>
+<script src="art.js?v=55"></script>
+<script src="games.js?v=55"></script>
+<!-- Studio blurb, coming-soon games and news. editor.html writes this file. -->
+<script src="studio.js?v=55"></script>
+<script src="newsmark.js?v=55"></script>
 <!-- Config first, then the account layer that reads it, then the hub. -->
-<script src="supabase-config.js?v=52"></script>
-<script src="accounts.js?v=52"></script>
-<script src="community.js?v=52"></script>
-<script src="app.js?v=53"></script>
+<script src="supabase-config.js?v=55"></script>
+<script src="accounts.js?v=55"></script>
+<script src="community.js?v=55"></script>
+<script src="app.js?v=55"></script>
 </body>
 </html>

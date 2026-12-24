@@ -1,15 +1,26 @@
-# Thirsty Bear Hub
+# Thirsty Bear Studios
 
-A launcher for your games — the shelf that Steam or the Xbox app would give you,
-except it is yours, it is free, and it is four files.
+The studio's website at thirstybearstudios.com: the games, the news, and what is
+coming next. It is also a launcher for the games, the shelf that Steam or the
+Xbox app would give you, except it is yours and it is free.
 
-It currently hosts:
+The newest game, featured at the top of the home page, is **Last of the Fallen**
+(in `last-of-the-fallen/`). Every game is listed in `games.js`.
 
-- **The 13 Dynasties** — the game in `the-13-dynasties/`
-- **Ugg & the Undersaucer** — the game in `ufo-caveman/`
+Plain HTML, CSS and JavaScript. No build step, no dependencies, no image files.
+Every piece of cover art on the site is drawn in code by `art.js`.
 
-Plain HTML, CSS and JavaScript. No build step, no dependencies, no image files —
-every piece of cover art on the site is drawn in code by `art.js`.
+## News, coming soon, and the studio blurb
+
+These live in `studio.js`, and you do not edit it by hand: open `editor.html`
+in Chrome or Edge. It writes posts, imports text, Word files and pictures, and
+saves `studio.js` back into this folder. See NEWS-EDITOR.md.
+
+| File | What it holds |
+| --- | --- |
+| `studio.js` | The studio blurb, coming-soon games, and news posts. Written by the editor. |
+| `newsmark.js` | Turns a post's text into a page. Shared by the site and the editor. |
+| `editor.html`, `editor.js`, `editor.css` | The editor. |
 
 ## Opening it
 
@@ -90,7 +101,8 @@ nobody mistakes them for the real thing.
 
 Right now everything on the shelf is **Everyone** or **Everyone 10+**. The Teen
 and Adult tabs are there and empty — which is the honest answer, and means
-nothing needs building if that ever changes.
+nothing needs building if that ever changes. Last of the Fallen is the darkest
+game here; if it should be **Teen**, change its `rating` in `games.js`.
 
 ## Path gotcha
 

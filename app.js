@@ -46,6 +46,7 @@ function playtime(sec) {
 
 function playtimeShort(sec) {
   if (!sec) return '—';
+  if (sec < 60) return '<1m';
   if (sec < 3600) return `${Math.round(sec / 60)}m`;
   return `${(sec / 3600).toFixed(1)}h`;
 }
@@ -125,7 +126,7 @@ function ratingPanel(entry) {
         </p>`}
       <p style="margin-top:12px;font-size:12px;color:var(--text-mute)">
         Our own label, not an official ESRB or PEGI rating.
-        <a href="#/rated/${esc(r.id)}" style="color:var(--accent)">See everything rated this</a>
+        <a href="#/rated/${esc(r.id)}" style="color:var(--accent-deep);font-weight:600">See everything rated this</a>
       </p>
     </div>`;
 }
@@ -359,20 +360,19 @@ function invalidateCommunity() {
 // on. There is no cover art to draw, so the accent colour is the cover.
 function communityCard(g) {
   return `
-  <button class="card" data-complay="${g.id}" style="--accent:${g.accent};--accent-ink:#0a0d13"
-          aria-label="${esc(g.title)}">
-    <div class="card-art com-art" style="background:
-      radial-gradient(circle at 50% 42%, ${g.accent}44, transparent 68%), var(--bg-2)">
+  <div class="card" style="--game:${g.accent}">
+    <button class="card-art com-art" data-complay="${g.id}" aria-label="Play ${esc(g.title)}" style="background:
+      radial-gradient(circle at 50% 42%, ${g.accent}66, transparent 70%), #12161f">
       <span class="com-initial" style="color:${g.accent}">${esc(g.title.slice(0, 1).toUpperCase())}</span>
-      <div class="card-play"><span>${ICON.play}</span></div>
-    </div>
+    </button>
     <span class="card-badge">${g.featured ? 'Featured' : 'Community'}</span>
     <div class="card-body">
-      <div class="card-title">${pixTitle(g.title, 3, 12)}</div>
-      <div class="card-tag">${esc(g.tagline || 'A game by ' + g.who)}</div>
-      <div class="card-meta"><span>by ${esc(g.who)}</span></div>
+      <b class="card-title">${esc(g.title)}</b>
+      <span class="card-meta"><span>by ${esc(g.who)}</span></span>
+      <span class="card-tag">${esc(g.tagline || '')}</span>
     </div>
-  </button>`;
+    <button type="button" class="btn play card-btn" data-complay="${g.id}">${ICON.play} Play</button>
+  </div>`;
 }
 
 // The form for putting a game up. Deliberately short: a name, where it lives,
@@ -413,7 +413,7 @@ function comRow(g, moderating) {
     `<span class="com-pill wait">Waiting to be looked at</span>`;
 
   return `
-  <li class="com-item" style="--accent:${g.accent}">
+  <li class="com-item" style="--game:${g.accent}">
     <div class="com-item-head">
       <b>${esc(g.title)}</b>
       ${badge}
@@ -441,11 +441,7 @@ function comRow(g, moderating) {
 }
 
 function viewCommunity(q) {
-  const head = `
-    <div class="sec-head" style="margin-bottom:6px">
-      <h1>${pixTitle('Community', 5)}</h1>
-      <span class="sub">games made by everyone else</span>
-    </div>`;
+  const head = pageHead('Community.', 'Games made by everyone else.');
 
   // Nothing to talk to yet. Say so plainly rather than showing a form that
   // cannot possibly work.
@@ -485,10 +481,7 @@ function viewCommunity(q) {
 
     ${Accounts.isAdmin && com.queue.list.length ? `
     <section class="sec">
-      <div class="sec-head">
-        <h2>${pixTitle('Waiting for you', 3)}</h2>
-        <span class="sub">${com.queue.list.length} to look at</span>
-      </div>
+      ${shelfHead({ icon: 'spark', label: 'Waiting for you', count: com.queue.list.length, sub: 'to look at' })}
       <ul class="com-list">${com.queue.list.map((g) => comRow(g, true)).join('')}</ul>
     </section>` : ''}
 
@@ -504,15 +497,12 @@ function viewCommunity(q) {
 
     ${signedIn && com.mine.list.length ? `
     <section class="sec">
-      <div class="sec-head"><h2>${pixTitle('Your games', 3)}</h2></div>
+      ${shelfHead({ icon: 'star', label: 'Your games', count: com.mine.list.length })}
       <ul class="com-list">${com.mine.list.map((g) => comRow(g, false)).join('')}</ul>
     </section>` : ''}
 
     <section class="sec">
-      <div class="sec-head">
-        <h2>${pixTitle('Community games', 3)}</h2>
-        <span class="sub">${all.length} up so far</span>
-      </div>
+      ${shelfHead({ icon: 'people', label: 'Community games', count: all.length, sub: 'up so far' })}
       ${com.approved.state === 'loading' ? `<p class="rv-loading">Loading games…</p>` : ''}
       ${com.approved.state === 'error'
         ? `<p class="rv-error-msg">Could not load the community games: ${esc(com.approved.error)}</p>` : ''}
@@ -573,35 +563,117 @@ const ICON = {
     '#......']),
 };
 
-// Titles are pixel letters. `u` is how big one pixel is, `wrap` where the name
-// breaks — a long title scales down to fit rather than overflowing.
+// Pixel letters, for the names printed on the box art. `u` is how big one
+// pixel is, `wrap` where the name breaks.
 const pixTitle = (str, u, wrap) => Art.text(str, { u, wrap });
+
+// Headings are plain type now (Inter Tight), the way Retro-Cave does it.
+// Kept as a function so every heading is escaped in one place.
+const title = (str) => esc(str);
 
 const fullTitle = (g) => g.title + (g.suffix || '');
 
-const accentVars = (g) => `--accent:${g.accent};--accent-ink:${g.accentDark}`;
+// A game's own colour. It tints small things (the eyebrow square, a card's
+// edge) and never replaces the site's orange, so text stays readable on white.
+const accentVars = (g) => `--game:${g.accent};--game-ink:${g.accentDark}`;
 
-function card(g) {
-  const st = stats(g.id);
+/* A page's headline, Retro-Cave style: "Library. 13 games." with the second
+   half in grey, an optional line under it and a row of small numbers. */
+function pageHead(w1, w2, lead, stats, extra) {
   return `
-  <button class="card" data-go="${g.id}" style="${accentVars(g)}" aria-label="${esc(g.title)}">
-    <div class="card-art">
+  <header class="page-head">
+    <h1>${title(w1)}${w2 ? ` <span class="w2">${title(w2)}</span>` : ''}</h1>
+    ${lead ? `<p>${esc(lead)}</p>` : ''}
+    ${stats && stats.length ? `<div class="page-stats">${stats.map((s) => `<span>${s}</span>`).join('')}</div>` : ''}
+    ${extra || ''}
+  </header>`;
+}
+
+/* Outline icons for the shelf header bars. */
+const SVG = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const SHELF_ICON = {
+  play:  SVG('<path d="M8 5.5v13l10-6.5z"/>'),
+  news:  SVG('<path d="M5 4h11a1 1 0 0 1 1 1v14a1.5 1.5 0 0 0 3 0V9h-3"/><path d="M5 4v15.5A1.5 1.5 0 0 0 6.5 21H18.5"/><path d="M8 8h6M8 11.5h6M8 15h4"/>'),
+  soon:  SVG('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  games: SVG('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+  spark: SVG('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>'),
+  star:  SVG('<path d="m12 4 2.5 5.2 5.5.7-4 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4-3.9 5.5-.7z"/>'),
+  people: SVG('<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/>'),
+  grid:  SVG('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
+};
+
+/* Which shelves have been switched to a grid. Remembered in this browser. */
+const openShelves = (() => {
+  try { return new Set(JSON.parse(localStorage.getItem('tbs.shelves.v1') || '[]')); }
+  catch (e) { return new Set(); }
+})();
+function toggleShelf(id) {
+  openShelves.has(id) ? openShelves.delete(id) : openShelves.add(id);
+  try { localStorage.setItem('tbs.shelves.v1', JSON.stringify([...openShelves])); } catch (e) {}
+}
+
+// The white header bar on top of a shelf or a section.
+function shelfHead(o) {
+  return `
+    <div class="shelf-head">
+      <span class="shelf-ico">${SHELF_ICON[o.icon] || SHELF_ICON.games}</span>
+      <h2>${title(o.label)}</h2>
+      ${o.count != null ? `<span class="shelf-count">${o.count}</span>` : ''}
+      ${o.sub ? `<span class="shelf-sub">${esc(o.sub)}</span>` : ''}
+      <span class="shelf-tools">
+        ${o.link ? `<a class="shelf-link" href="${o.link[0]}">${esc(o.link[1])}</a>` : ''}
+        ${o.id && !(o.count <= 3) ? `<button type="button" class="shelf-toggle" data-shelf-toggle="${o.id}"
+            aria-pressed="${openShelves.has(o.id)}"
+            title="${openShelves.has(o.id) ? 'Show as one row' : 'Show everything as a grid'}"
+            aria-label="${openShelves.has(o.id) ? 'Show as one row' : 'Show everything as a grid'}">${SHELF_ICON.grid}</button>` : ''}
+      </span>
+    </div>`;
+}
+
+/* A shelf: the header bar, then tiles in one sideways-scrolling row. With an
+   `id` it gets the grid button; `grid: true` starts it as a grid outright. */
+function shelf(o, items) {
+  const open = o.grid || (o.id && openShelves.has(o.id));
+  return `
+  <section class="shelf ${open ? 'open' : ''}" ${o.id ? `data-shelf="${o.id}"` : ''}>
+    ${shelfHead(o)}
+    ${o.before || ''}
+    <div class="shelf-row ${o.wide ? 'wide' : ''}">${items}</div>
+  </section>`;
+}
+
+// How long a pixel name may be on a box before it shrinks: short names like
+// "Eyes" would otherwise stretch across the whole cover.
+function logoWidth(str) {
+  const longest = str.length <= 12 ? str.length : Math.max(...str.split(' ').map((w) => w.length));
+  return Math.min(168, longest * 15);
+}
+
+/* A box-art tile. The cover (name in pixel letters on it, like a real box)
+   opens the game's page; the black pill plays it. `opts.continue` swaps the
+   genre for when it was last played. */
+function card(g, opts = {}) {
+  const st = stats(g.id);
+  const name = fullTitle(g);
+  return `
+  <div class="card" style="${accentVars(g)}">
+    <button class="card-art" data-go="${g.id}" aria-label="${esc(g.title)}: details">
       ${Art.capsule(g.id)}
-      <div class="card-play"><span>${ICON.play}</span></div>
-    </div>
+      <span class="card-logo" style="--logo-w:${logoWidth(name)}px">${pixTitle(name, 3, 12)}</span>
+      <span class="card-chips">${ratingPill(g)}<span class="card-chip">${esc(g.genres[0])}</span></span>
+    </button>
     ${st.launches ? '' : '<span class="card-badge">New</span>'}
-    <span class="card-fav ${st.favorite ? 'on' : ''}" data-fav="${g.id}" role="button" tabindex="0"
-          aria-label="${st.favorite ? 'Remove from' : 'Add to'} pinned">${ICON.star}</span>
+    <button type="button" class="card-fav ${st.favorite ? 'on' : ''}" data-fav="${g.id}"
+          aria-pressed="${st.favorite}"
+          aria-label="${st.favorite ? 'Unpin' : 'Pin'} ${esc(g.title)}">${ICON.star}</button>
     <div class="card-body">
-      <div class="card-title">${pixTitle(fullTitle(g), 3, 12)}</div>
-      <div class="card-tag">${esc(g.tagline)}</div>
-      <div class="card-meta">
-        ${ratingPill(g)}
-        <span class="card-genre">${esc(g.genres[0])}</span><span class="dot"></span>
-        <span>${playtime(st.seconds)}</span>
-      </div>
+      <b class="card-title" title="${esc(name)}">${esc(name)}</b>
+      <span class="card-meta">${opts.continue
+        ? `<span>${esc(lastPlayed(st.last))}</span><span class="dot"></span><span>${playtimeShort(st.seconds)}</span>`
+        : `<span class="card-genre">${esc(g.developer || '')}</span>${g.developer ? '<span class="dot"></span>' : ''}<span>${st.seconds ? playtime(st.seconds) : esc(g.released || 'Free')}</span>`}</span>
     </div>
-  </button>`;
+    <button type="button" class="btn play card-btn" data-play="${g.id}">${ICON.play} ${opts.continue ? 'Continue' : 'Play'}</button>
+  </div>`;
 }
 
 /* ----------------------------------------------------------- dinorun tab */
@@ -610,19 +682,19 @@ function card(g) {
    in games.js, drawn as cards that cannot be opened yet. */
 
 function soonCard(d) {
-  // Pixel titles stretch to the card's width, so a short name like "Eyes" would
-  // fill it and cover the picture. Size it by its longest line instead.
-  const longest = d.title.length <= 12 ? d.title.length
-    : Math.max(...d.title.split(' ').map((w) => w.length));
   return `
-  <div class="card soon" style="--accent:${d.accent};--accent-ink:${d.accentDark}"
+  <div class="card soon" style="--game:${d.accent};--game-ink:${d.accentDark}"
        role="img" aria-label="${esc(d.title)}, coming soon">
-    <div class="card-art">${Art.demoCapsule(d)}</div>
+    <div class="card-art">
+      ${Art.demoCapsule(d)}
+      <span class="card-logo" style="--logo-w:${logoWidth(d.title)}px">${pixTitle(d.title, 3, 12)}</span>
+    </div>
     <span class="card-badge">Soon</span>
     <div class="card-body">
-      <div class="card-title" style="--soon-w:${Math.min(190, longest * 17)}px">${pixTitle(d.title, 3, 12)}</div>
-      <div class="card-tag">${esc(d.tagline)}</div>
+      <b class="card-title">${esc(d.title)}</b>
+      <span class="card-tag">${esc(d.tagline)}</span>
     </div>
+    <span class="btn card-btn soon-pill">Coming soon</span>
   </div>`;
 }
 
@@ -637,124 +709,311 @@ function viewDinorun(q) {
 
   return `
   <div class="wrap">
-    <div class="sec-head" style="margin-bottom:6px">
-      <h1>${pixTitle('dinorungames.co', 5)}</h1>
-      <span class="sub">${ready.length} ready${soon.length ? ` · ${soon.length} coming soon` : ''}</span>
+    ${pageHead('Dinorun.', 'The dinorungames.co games.',
+      soon.length ? 'The ones marked Soon are still being made, and they turn into games you can play here as soon as they are finished.' : '',
+      [`<b>${ready.length}</b> ready`].concat(soon.length ? [`<b>${soon.length}</b> coming soon`] : []))}
+    ${shelf({ icon: 'games', label: q ? 'Matches' : 'All dino games', count: a.length + b.length, grid: true },
+      a.map((g) => card(g)).join('') + b.map(soonCard).join(''))}
+  </div>`;
+}
+
+/* ------------------------------------------------------ studio and news */
+/* Everything in this section reads studio.js, which the editor (editor.html)
+   writes. If that file is missing the site still works: the studio sections
+   simply do not appear. */
+
+/* "Preview site" in the editor opens index.html?preview=1, which shows the
+   editor's unsaved work (kept in this browser) instead of studio.js. Only the
+   person using the editor has that draft, so nobody else ever sees it. */
+const EDITOR_DRAFT = (() => {
+  if (!/[?&]preview=1\b/.test(location.search)) return null;
+  try {
+    const d = JSON.parse(localStorage.getItem('tbs.editor.draft.v1') || 'null');
+    return d && d.data && d.data.studio ? d.data : null;
+  } catch (e) { return null; }
+})();
+
+const STUDIO_INFO = EDITOR_DRAFT ? EDITOR_DRAFT.studio
+  : typeof STUDIO !== 'undefined' ? STUDIO : { name: 'Thirsty Bear Studios', tagline: '', about: [] };
+const COMING = EDITOR_DRAFT ? EDITOR_DRAFT.upcoming : typeof UPCOMING !== 'undefined' ? UPCOMING : [];
+const POSTS = (EDITOR_DRAFT ? EDITOR_DRAFT.news : typeof NEWS !== 'undefined' ? NEWS : [])
+  .filter((p) => p && p.id && p.title && !p.draft)
+  .slice()
+  .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+const postById = (id) => POSTS.find((p) => p.id === id);
+const upcomingById = (id) => COMING.find((d) => d.id === id);
+
+function postDate(p) {
+  const d = new Date(String(p.date) + 'T12:00:00');
+  if (isNaN(d)) return esc(p.date || '');
+  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+// A post's picture: its own cover if it has one, otherwise the art of the game
+// it is about, otherwise a lit lantern.
+function postArt(p, tall) {
+  const src = p.cover && NewsMark.safeUrl(p.cover, true);
+  if (src) return `<img class="news-img" src="${esc(src)}" alt="" loading="lazy">`;
+  if (p.game && byId(p.game)) return tall ? Art.capsule(p.game) : Art.hero(p.game);
+  const d = upcomingById(p.game) || { id: p.id, title: p.title, accent: '#ffb347', motif: 'lantern' };
+  return tall ? Art.demoCapsule(d) : Art.demoHero(d);
+}
+
+function postAccent(p) {
+  const g = byId(p.game) || upcomingById(p.game);
+  return g ? `--game:${g.accent};--game-ink:${g.accentDark || '#05070b'}` : '';
+}
+
+function newsCard(p) {
+  return `
+  <a class="news-card" href="#/news/${encodeURIComponent(p.id)}" style="${postAccent(p)}">
+    <span class="news-card-art">${postArt(p)}</span>
+    <span class="news-card-body">
+      <span class="news-meta">
+        ${p.tag ? `<span class="news-tag">${esc(p.tag)}</span>` : ''}
+        <span>${postDate(p)}</span>
+      </span>
+      <b class="news-title">${esc(p.title)}</b>
+      <span class="news-sum">${esc(p.summary || NewsMark.plain(p.body).slice(0, 160))}</span>
+    </span>
+  </a>`;
+}
+
+function upcomingArt(d, wide) {
+  const src = d.image && NewsMark.safeUrl(d.image, true);
+  if (src) return `<img class="news-img" src="${esc(src)}" alt="" loading="lazy">`;
+  return wide ? Art.demoHero(d) : Art.demoCapsule(d);
+}
+
+function upcomingCard(d) {
+  return `
+  <div class="card soon up-card" style="--game:${esc(d.accent || '#7ce6ff')};--game-ink:${esc(d.accentDark || '#05070b')}">
+    <div class="card-art">
+      ${upcomingArt(d)}
+      ${d.image ? '' : `<span class="card-logo" style="--logo-w:${logoWidth(d.title)}px">${pixTitle(d.title, 3, 12)}</span>`}
     </div>
-    <p style="margin:0 0 22px;color:var(--text-dim);max-width:62ch">
-      The dinorungames.co games.${soon.length ? ` The ones marked Soon are still being made, and they
-      turn into games you can play here as soon as they are finished.` : ''}
-    </p>
-    <div class="grid">${a.map(card).join('')}${b.map(soonCard).join('')}</div>
+    <span class="card-badge">${esc(d.status || 'Coming soon')}</span>
+    <div class="card-body">
+      <b class="card-title">${esc(d.title)}</b>
+      <span class="card-tag">${esc(d.tagline || '')}</span>
+      ${d.blurb ? `<p class="up-blurb">${esc(d.blurb)}</p>` : ''}
+    </div>
+    <span class="btn card-btn soon-pill">${esc(d.status || 'Coming soon')}</span>
+  </div>`;
+}
+
+const NEWS_TAGS = () => [...new Set(POSTS.map((p) => p.tag).filter(Boolean))];
+
+function viewNews(q, tag) {
+  let list = POSTS;
+  if (tag) list = list.filter((p) => p.tag === tag);
+  if (q) {
+    const t = q.toLowerCase();
+    list = list.filter((p) => (p.title + ' ' + (p.summary || '') + ' ' + NewsMark.plain(p.body) + ' ' + (p.tag || ''))
+      .toLowerCase().includes(t));
+  }
+  const tags = NEWS_TAGS();
+
+  return `
+  <div class="wrap">
+    ${pageHead('News.', 'From the studio.',
+      'Releases, updates, and first looks at what we are making next.',
+      [`<b>${POSTS.length}</b> post${POSTS.length === 1 ? '' : 's'}`, `from <b>${esc(STUDIO_INFO.name)}</b>`])}
+
+    ${tags.length > 1 ? `
+    <div class="seg news-filter">
+      <a class="${tag ? '' : 'on'}" href="#/news">All</a>
+      ${tags.map((t) => `<a class="${t === tag ? 'on' : ''}" href="#/news/tag/${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}
+    </div>` : ''}
+
+    ${list.length ? `<div class="news-list">${list.map(newsCard).join('')}</div>` : `
+    <div class="empty">
+      <b>${q ? `No news matches “${esc(q)}”` : 'No news yet'}</b>
+      ${q ? 'Try a different search.' : 'This is where announcements and updates will go. Check back soon.'}
+    </div>`}
+  </div>`;
+}
+
+function viewPost(id) {
+  const p = postById(id);
+  if (!p) {
+    return `<div class="wrap"><button class="back" data-back>${ICON.back} Back</button>
+      <div class="empty"><b>That post is not here</b>It may have been taken down. <a href="#/news">See all news</a>.</div></div>`;
+  }
+  const g = byId(p.game);
+  const u = upcomingById(p.game);
+  const i = POSTS.indexOf(p);
+  const newer = POSTS[i - 1], older = POSTS[i + 1];
+
+  return `
+  <div class="wrap" style="${postAccent(p)}">
+    <button class="back" data-back>${ICON.back} Back</button>
+    <article class="post">
+      <div class="post-art">${postArt(p)}</div>
+      <header class="post-head">
+        <span class="news-meta">
+          ${p.tag ? `<span class="news-tag">${esc(p.tag)}</span>` : ''}
+          <span>${postDate(p)}</span>
+          <span>· ${esc(STUDIO_INFO.name)}</span>
+        </span>
+        <h1 class="post-title">${esc(p.title)}</h1>
+        ${p.summary ? `<p class="post-sum">${esc(p.summary)}</p>` : ''}
+      </header>
+      <div class="post-body nm">${NewsMark.render(p.body)}</div>
+
+      ${g ? `
+      <div class="panel post-game" style="${accentVars(g)}">
+        <span class="post-game-icon">${Art.icon(g.id)}</span>
+        <div><b>${esc(g.title)}</b><span>${esc(g.tagline)}</span></div>
+        <div class="row" style="margin-left:auto">
+          <button class="btn play small" data-play="${g.id}">${ICON.play} Play</button>
+          <button class="btn ghost small" data-go="${g.id}">Details</button>
+        </div>
+      </div>` : u ? `
+      <div class="panel post-game" style="--game:${esc(u.accent)}">
+        <div><b>${esc(u.title)}</b><span>${esc(u.status || 'Coming soon')} · ${esc(u.tagline || '')}</span></div>
+      </div>` : ''}
+    </article>
+
+    <nav class="post-nav">
+      ${newer ? `<a href="#/news/${encodeURIComponent(newer.id)}"><span>Newer</span><b>${esc(newer.title)}</b></a>` : '<span></span>'}
+      ${older ? `<a class="older" href="#/news/${encodeURIComponent(older.id)}"><span>Older</span><b>${esc(older.title)}</b></a>` : '<span></span>'}
+    </nav>
   </div>`;
 }
 
 /* ------------------------------------------------------------- sidebar */
 
+/* The side bar is fixed links in index.html; what changes is the numbers on
+   it, the "played" pill in the top bar and the featured-game button. */
 function renderSidebar() {
-  const list = document.getElementById('side-list');
-  const here = location.hash.startsWith('#/game/') ? location.hash.slice(7) : '';
+  document.getElementById('lib-count').textContent = GAMES.length;
 
-  list.innerHTML = GAMES.map((g) => {
-    const st = stats(g.id);
-    return `
-    <button class="side-item ${here === g.id ? 'on' : ''} ${st.favorite ? 'fav' : ''}"
-            data-go="${g.id}" style="${accentVars(g)}" title="${esc(g.title)}">
-      ${Art.icon(g.id)}
-      <span class="side-body">
-        <span class="side-name">${esc(g.title)}</span>
-        <span class="side-sub">${st.seconds ? playtime(st.seconds) : 'Ready to play'}</span>
-      </span>
-      <span class="side-star">${ICON.star}</span>
-    </button>`;
-  }).join('');
-
-  document.getElementById('side-count').textContent = GAMES.length;
-
-  const total = GAMES.reduce((n, g) => n + stats(g.id).seconds, 0);
-  document.getElementById('side-foot').textContent =
-    total ? `${playtime(total)} across ${GAMES.length} games` : 'Nothing played yet';
+  // News gets a badge while there is something from the last two weeks.
+  const fresh = POSTS.filter((p) => {
+    const d = new Date(String(p.date) + 'T12:00:00');
+    return !isNaN(d) && Date.now() - d < 14 * 86400000;
+  }).length;
+  const nc = document.getElementById('news-count');
+  nc.textContent = fresh;
+  nc.hidden = !fresh;
 
   const played = GAMES.filter((g) => stats(g.id).launches).length;
-  document.getElementById('who-text').textContent =
-    played ? `${played} of ${GAMES.length} played` : 'Player';
-
-  // The list just changed height, so the scroll fade needs re-deciding.
-  markSideScroll();
+  document.getElementById('who-text').innerHTML =
+    played ? `<b style="color:var(--ink)">${played}</b> of ${GAMES.length} played` : `<b style="color:var(--ink)">Free</b> · plays in your browser`;
 }
 
 /* ----------------------------------------------------------- home view */
 
 let featured = 0;
+let genre = '';   // the All games filter on the home page; '' is everything
+
+// The genres worth a filter button: ones at least two games share.
+function homeGenres() {
+  const n = {};
+  GAMES.forEach((g) => g.genres.forEach((x) => { n[x] = (n[x] || 0) + 1; }));
+  return Object.keys(n).filter((x) => n[x] > 1).sort((x, y) => n[y] - n[x]).slice(0, 7);
+}
+
+// The headline is the studio's tagline, split like "Pick a game. Press Get."
+function splitTagline(t) {
+  const m = String(t || '').match(/^(.+?[.!?])\s+(.+)$/);
+  return m ? [m[1], m[2]] : [t || STUDIO_INFO.name, ''];
+}
 
 function viewHome(q) {
   const list = filter(q);
 
   if (q && !list.length) return empty(q);
 
-  const g = list[Math.min(featured, list.length - 1)] || GAMES[0];
+  // The studio's featured game leads, unless someone has picked another dot.
+  const lead = list.findIndex((x) => x.id === STUDIO_INFO.featured);
+  const order = lead > 0 ? [list[lead], ...list.filter((_, i) => i !== lead)] : list;
+  const pick = Math.min(featured, order.length - 1);
+  const g = order[pick] || GAMES[0];
   const st = stats(g.id);
 
   const recent = GAMES
     .filter((x) => stats(x.id).last)
     .sort((a, b) => stats(b.id).last - stats(a.id).last);
 
+  const genres = homeGenres();
+  const shown = genre && !q ? list.filter((x) => x.genres.includes(genre)) : list;
+  const [w1, w2] = splitTagline(STUDIO_INFO.tagline);
+  const played = GAMES.filter((x) => stats(x.id).launches).length;
+
   return `
   <div class="wrap">
-    ${!list.length ? '' : `
+    ${q ? '' : pageHead(w1, w2, (STUDIO_INFO.about || [])[0] || '', [
+      `<b>${GAMES.length}</b> games`,
+      `<b>${POSTS.length}</b> news post${POSTS.length === 1 ? '' : 's'}`,
+      ...(COMING.length ? [`<b>${COMING.length}</b> coming next`] : []),
+      played ? `<b>${played}</b> played by you` : 'Free, in your browser',
+    ])}
+
+    ${!order.length ? '' : `
     <section class="hero" style="${accentVars(g)}">
       <div class="hero-art">${Art.hero(g.id)}</div>
       <div class="hero-inner">
-        <span class="eyebrow">${st.launches ? 'In your library' : 'Featured'}</span>
-        <h1>${pixTitle(fullTitle(g), 5, 13)}</h1>
+        <span class="eyebrow">${g.id === STUDIO_INFO.featured ? `New from ${esc(STUDIO_INFO.name)}`
+          : st.launches ? 'In your library' : 'Featured'}</span>
+        <h2>${title(fullTitle(g))}</h2>
         <p class="hero-tag">${esc(g.short)}</p>
         <div class="chips">
+          ${ratingPill(g)}
           ${g.genres.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}
           <span class="chip accent">Free</span>
         </div>
-        <div class="row" style="margin-top:8px">
-          <button class="btn play" data-play="${g.id}">${ICON.play} Play now</button>
-          <button class="btn ghost" data-go="${g.id}">Details</button>
+        <div class="row" style="margin-top:6px">
+          <button class="btn play big" data-play="${g.id}">${ICON.play} ${st.launches ? 'Continue' : 'Play now'}</button>
+          <button class="btn big" data-go="${g.id}">Details</button>
         </div>
+        ${order.length > 1 ? `
+        <div class="hero-dots">
+          ${order.map((x, i) => `
+            <button class="dot-btn ${i === pick ? 'on' : ''}" data-feature="${i}" aria-label="Show ${esc(x.title)}"
+              ${i === pick ? 'aria-current="true"' : ''}></button>`).join('')}
+        </div>` : ''}
       </div>
-      ${list.length > 1 ? `
-      <div class="row" style="position:absolute;right:22px;bottom:20px;z-index:2;gap:7px">
-        ${list.map((x, i) => `
-          <button class="dot-btn" data-feature="${i}" aria-label="Show ${esc(x.title)}"
-            style="width:${i === Math.min(featured, list.length - 1) ? 26 : 9}px;height:9px;border:0;padding:0;
-                   border-radius:999px;cursor:pointer;transition:width .2s var(--ease),background .2s var(--ease);
-                   background:${i === Math.min(featured, list.length - 1) ? g.accent : 'rgba(255,255,255,.32)'}"></button>`).join('')}
-      </div>` : ''}
     </section>`}
 
-    ${recent.length && list.length ? `
-    <section class="sec">
-      <div class="sec-head"><h2>${pixTitle('Jump back in', 3)}</h2><span class="sub">picks up where you left it</span></div>
-      <div class="rail">
-        ${recent.map((x) => {
-          const s = stats(x.id);
-          return `
-          <button class="rail-item" data-play="${x.id}" style="${accentVars(x)}">
-            <span class="rail-thumb">${Art.capsule(x.id)}</span>
-            <span class="rail-body">
-              <b>${esc(x.title)}</b>
-              <span>${playtime(s.seconds)} · last played ${lastPlayed(s.last).toLowerCase()}</span>
-            </span>
-            <span class="rail-go">Play</span>
-          </button>`;
-        }).join('')}
-      </div>
-    </section>` : ''}
+    ${recent.length && list.length && !q ? shelf({ id: 'continue', icon: 'play', label: 'Continue playing', count: recent.length },
+      recent.map((x) => card(x, { continue: true })).join('')) : ''}
 
-    ${list.length ? `
-    <section class="sec">
-      <div class="sec-head">
-        <h2>${pixTitle(q ? 'Games' : 'All games', 3)}</h2>
-        <span class="sub">${list.length} title${list.length === 1 ? '' : 's'} · free · nothing to install</span>
-      </div>
-      <div class="grid">${list.map(card).join('')}</div>
-    </section>` : ''}
+    ${q ? '' : shelf({ id: 'news', icon: 'news', label: 'Latest news', count: POSTS.length || null, wide: true,
+        link: POSTS.length ? ['#/news', 'All news →'] : null },
+      POSTS.length ? POSTS.slice(0, 8).map(newsCard).join('')
+        : '<div class="empty small" style="grid-column:1/-1"><b>News is on the way</b>Announcements and updates will show up here.</div>')}
 
+    ${!q && COMING.length ? shelf({ id: 'coming', icon: 'soon', label: 'Coming next', count: COMING.length, sub: 'what we are making now' },
+      COMING.map(upcomingCard).join('')) : ''}
+
+    ${list.length ? shelf({
+        icon: 'games', label: q ? 'Games' : 'All games', count: shown.length, grid: true,
+        sub: q ? '' : 'free · nothing to install',
+        before: !q && genres.length ? `
+          <div class="seg shelf-filter" role="group" aria-label="Show games by kind">
+            <button type="button" class="${genre ? '' : 'on'}" data-genre="">All games</button>
+            ${genres.map((x) => `<button type="button" class="${x === genre ? 'on' : ''}" data-genre="${esc(x)}">${esc(x)}</button>`).join('')}
+          </div>` : '',
+      }, shown.map((x) => card(x)).join('')) : ''}
+
+    ${q ? '' : `
+    <section class="sec studio">
+      <div class="studio-intro">
+        <span class="eyebrow">The studio</span>
+        <h2>${title(STUDIO_INFO.name)}</h2>
+        ${STUDIO_INFO.tagline ? `<p class="studio-tag">${esc(STUDIO_INFO.tagline)}</p>` : ''}
+      </div>
+      <div class="studio-about">
+        ${(STUDIO_INFO.about || []).map((p) => `<p>${esc(p)}</p>`).join('')}
+        <div class="row">
+          <a class="btn play" href="#/news">Read the news</a>
+          <a class="btn" href="#/library">Every game</a>
+        </div>
+      </div>
+    </section>`}
   </div>`;
 }
 
@@ -777,22 +1036,23 @@ function viewLibrary(q) {
 
   return `
   <div class="wrap">
-    <div class="sec-head" style="margin-bottom:20px">
-      <h1>${pixTitle('Library', 5)}</h1>
-      <span class="sub">${GAMES.length} games · ${playtime(total)} · ${launches} launch${launches === 1 ? '' : 'es'}</span>
-      <span style="margin-left:auto"></span>
-      <div class="row">
-        ${[['recent', 'Recent'], ['name', 'Name'], ['played', 'Playtime']].map(([k, label]) =>
-          `<button class="btn ghost small ${sortBy === k ? 'on' : ''}" data-sort="${k}">${label}</button>`).join('')}
-      </div>
+    ${pageHead('Library.', `${GAMES.length} games.`, null, [
+      `<b>${total ? playtimeShort(total) : '0m'}</b> played`,
+      `<b>${launches}</b> launch${launches === 1 ? '' : 'es'}`,
+      `<b>${GAMES.filter((g) => stats(g.id).favorite).length}</b> pinned`,
+    ])}
+    ${shelfHead({ icon: 'games', label: q ? 'Matches' : 'Every game', count: list.length })}
+    <div class="seg shelf-filter" role="group" aria-label="Sort by">
+      ${[['recent', 'Recent'], ['name', 'Name'], ['played', 'Playtime']].map(([k, label]) =>
+        `<button type="button" class="${sortBy === k ? 'on' : ''}" data-sort="${k}">${label}</button>`).join('')}
     </div>
     <div class="grid">
-      ${list.map(card).join('')}
+      ${list.map((g) => card(g)).join('')}
       <a class="card add" href="README.md" target="_blank" rel="noopener">
         <div>
           <b>+ Add a game</b>
           <p>Drop the game in its own folder, then add one entry to <code>games.js</code>. That is the whole job.</p>
-          <p style="color:var(--accent)">Read the how-to →</p>
+          <p style="color:var(--accent-deep);font-weight:600">Read the how-to →</p>
         </div>
       </a>
     </div>
@@ -814,14 +1074,19 @@ function viewGame(id) {
       <div class="hero-art">${Art.hero(g.id)}</div>
       <div class="hero-inner">
         <span class="eyebrow">${esc(g.developer)}</span>
-        <h1>${pixTitle(fullTitle(g), 5, 13)}</h1>
-        <p class="hero-tag">${esc(g.tagline)} — ${esc(g.short)}</p>
-        <div class="row" style="margin-top:8px">
-          <button class="btn play" data-play="${g.id}">${ICON.play} ${st.launches ? 'Play' : 'Play now'}</button>
-          <button class="btn ghost ${st.favorite ? 'on' : ''}" data-fav="${g.id}">
+        <h1>${title(fullTitle(g))}</h1>
+        <p class="hero-tag"><b style="color:var(--ink);font-weight:600">${esc(g.tagline)}.</b> ${esc(g.short)}</p>
+        <div class="chips">
+          ${ratingPill(g)}
+          ${g.genres.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}
+          <span class="chip accent">Free</span>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button class="btn play big" data-play="${g.id}">${ICON.play} ${st.launches ? 'Continue' : 'Play now'}</button>
+          <button class="btn ghost big ${st.favorite ? 'on' : ''}" data-fav="${g.id}" aria-pressed="${st.favorite}">
             ${ICON.star} ${st.favorite ? 'Pinned' : 'Pin'}
           </button>
-          <a class="btn ghost" href="${g.url}" target="_blank" rel="noopener" title="Open in its own tab">${ICON.pop}</a>
+          <a class="btn ghost big" href="${g.url}" target="_blank" rel="noopener" title="Open in its own tab" aria-label="Open in its own tab">${ICON.pop}</a>
           ${/* Anything else a game wants a button for — an art book, a manual.
                 Optional: a game with no `extras` in games.js gets nothing. */ ''}
           ${(g.extras || []).map((x) => `
@@ -867,12 +1132,24 @@ function viewGame(id) {
       </div>
 
       <div>
+        ${(() => {
+          const about = POSTS.filter((p) => p.game === g.id);
+          return about.length ? `
+        <div class="panel">
+          <h3>News</h3>
+          <ul class="game-news">
+            ${about.slice(0, 5).map((p) => `
+              <li><a href="#/news/${encodeURIComponent(p.id)}"><b>${esc(p.title)}</b><span>${postDate(p)}</span></a></li>`).join('')}
+          </ul>
+        </div>` : '';
+        })()}
+
         <div class="panel">
           <h3>Details</h3>
           <dl class="kv">
             <dt>Developer</dt><dd>${esc(g.developer)}</dd>
             <dt>Released</dt><dd>${esc(g.released)}</dd>
-            <dt>Price</dt><dd style="color:var(--accent)">Free</dd>
+            <dt>Price</dt><dd style="color:var(--accent-deep)">Free</dd>
             <dt>Runs in</dt><dd>Any browser</dd>
             <dt>Age rating</dt><dd>${ratingPill(g)} ${esc(ratingOf(g).label)}</dd>
           </dl>
@@ -934,14 +1211,9 @@ function viewRatings(q, which) {
 
   return `
   <div class="wrap">
-    <div class="sec-head" style="margin-bottom:6px">
-      <h1>${pixTitle('Ratings', 5)}</h1>
-      <span class="sub">${everything().length} games, labelled</span>
-    </div>
-    <p style="margin:0 0 20px;color:var(--text-dim);max-width:62ch">
-      What is in each game, so you can tell at a glance whether it suits whoever is
-      about to play it. These are our own labels, not official ESRB or PEGI ones.
-    </p>
+    ${pageHead('Ratings.', 'What is in each game.',
+      'So you can tell at a glance whether a game suits whoever is about to play it. These are our own labels, not official ESRB or PEGI ones.',
+      [`<b>${everything().length}</b> games, labelled`])}
 
     ${ratingTabs(current)}
 
@@ -965,10 +1237,7 @@ function viewRatings(q, which) {
 
       ${games.length ? `
       <section class="sec">
-        <div class="sec-head">
-          <h2>${pixTitle('Games', 3)}</h2>
-          <span class="sub">${games.length} finished · free · nothing to install</span>
-        </div>
+        ${shelfHead({ icon: 'games', label: 'Games', count: games.length, sub: 'free · nothing to install' })}
         <div class="grid">${games.map((x) => card(x.entry)).join('')}</div>
       </section>` : ''}
 
@@ -1109,6 +1378,9 @@ const search = document.getElementById('search');
 function route() {
   const h = location.hash.replace(/^#\/?/, '');
   if (h.startsWith('game/')) return { name: 'game', id: h.slice(5) };
+  if (h.startsWith('news/tag/')) return { name: 'news', tag: decodeURIComponent(h.slice(9)) };
+  if (h.startsWith('news/')) return { name: 'post', id: decodeURIComponent(h.slice(5)) };
+  if (h === 'news') return { name: 'news' };
   if (h === 'library') return { name: 'library' };
   if (h === 'dinorun') return { name: 'dinorun' };
   if (h.startsWith('rated/')) return { name: 'ratings', id: h.slice(6) };
@@ -1118,7 +1390,7 @@ function route() {
 }
 
 // Which top tab lights up for each view.
-const TAB_FOR = { game: 'library', library: 'library',
+const TAB_FOR = { game: 'library', library: 'library', news: 'news', post: 'news',
                   dinorun: 'dinorun', community: 'community', ratings: 'ratings', home: 'home' };
 
 function render() {
@@ -1127,6 +1399,8 @@ function render() {
 
   view.innerHTML =
     r.name === 'game' ? viewGame(r.id) :
+    r.name === 'news' ? viewNews(q, r.tag) :
+    r.name === 'post' ? viewPost(r.id) :
     r.name === 'library' ? viewLibrary(q) :
     r.name === 'dinorun' ? viewDinorun(q) :
     r.name === 'community' ? viewCommunity(q) :
@@ -1150,13 +1424,13 @@ function render() {
   /* The tab title, which is also what a bookmark and a history entry get
    * called. Every section used to be "Thirsty Bear Hub", so three bookmarks
    * came out identical and the back button gave no clue where it was going. */
-  const named = r.name === 'game' ? byId(r.id) : null;
+  const named = r.name === 'game' ? byId(r.id) : r.name === 'post' ? postById(r.id) : null;
   const SECTION = {
-    library: 'Library', dinorun: 'dinorungames.co', ratings: 'Ratings', community: 'Community',
+    library: 'Library', dinorun: 'dinorungames.co', ratings: 'Ratings', community: 'Community', news: 'News',
   };
   const where = named ? named.title : SECTION[r.name];
-  document.title = where ? `${where} · Thirsty Bear Hub`
-                         : 'Thirsty Bear Hub — free browser games';
+  document.title = where ? `${where} · ${STUDIO_INFO.name}`
+                         : `${STUDIO_INFO.name} — games, news and what is next`;
 }
 
 addEventListener('hashchange', () => { view.scrollTop = 0; render(); });
@@ -1279,6 +1553,12 @@ document.addEventListener('click', (e) => {
 
   const go = e.target.closest('[data-go]');
   if (go) { location.hash = `#/game/${go.dataset.go}`; return; }
+
+  const shelfBtn = e.target.closest('[data-shelf-toggle]');
+  if (shelfBtn) { toggleShelf(shelfBtn.dataset.shelfToggle); render(); return; }
+
+  const gen = e.target.closest('[data-genre]');
+  if (gen) { genre = gen.dataset.genre; render(); return; }
 
   const sort = e.target.closest('[data-sort]');
   if (sort) { sortBy = sort.dataset.sort; render(); return; }
@@ -1536,6 +1816,7 @@ document.addEventListener('keydown', (e) => {
 search.addEventListener('input', () => {
   const r = route().name;
   if (r === 'game') location.hash = '#/library';
+  else if (r === 'post') location.hash = '#/news';
   else render();
 });
 
@@ -1554,45 +1835,10 @@ addEventListener('keydown', (e) => {
   }
 });
 
-/* -------------------------------------------------- mobile sidebar */
-
-const sideToggle = document.getElementById('side-toggle');
-const scrim = document.getElementById('scrim');
-
-function closeSide() {
-  document.body.classList.remove('side-open');
-  scrim.hidden = true;
-  sideToggle.setAttribute('aria-expanded', 'false');
-}
-
-sideToggle.addEventListener('click', () => {
-  const open = document.body.classList.toggle('side-open');
-  scrim.hidden = !open;
-  sideToggle.setAttribute('aria-expanded', String(open));
-});
-scrim.addEventListener('click', closeSide);
-document.getElementById('side-list').addEventListener('click', closeSide);
-
-
 /* The skip link moves focus without touching the hash. Letting it navigate to
  * "#view" would hand the router a route it does not know and bounce the
  * keyboard user to the home page — the opposite of skipping to the content
  * they were already on. */
-
-/* Fade the bottom of the rail only while there is more below it, and take the
- * fade off once you reach the end — a permanent fade would just look like the
- * last game is greyed out. */
-function markSideScroll() {
-  const list = document.getElementById('side-list');
-  if (!list) return;
-  const more = list.scrollHeight - list.clientHeight;
-  list.classList.toggle('scrollable', more > 4);
-  list.classList.toggle('at-end', more <= 4 || list.scrollTop >= more - 4);
-}
-
-document.getElementById('side-list').addEventListener('scroll', markSideScroll, { passive: true });
-addEventListener('resize', markSideScroll);
-
 document.querySelector('.skip-link').addEventListener('click', (e) => {
   e.preventDefault();
   view.focus();
@@ -1603,7 +1849,26 @@ document.querySelector('.skip-link').addEventListener('click', (e) => {
 
 // The bits of chrome that are pixel type rather than markup.
 document.getElementById('brand-text').innerHTML =
-  Art.text('Thirsty Bear', { u: 2 }) + Art.text('Hub', { u: 2 });
+  Art.text('Thirsty Bear', { u: 2 }) + Art.text('Studios', { u: 2 });
+
+// The black button in the top bar plays the studio's featured game.
+(() => {
+  const g = byId(STUDIO_INFO.featured);
+  const btn = document.getElementById('top-play');
+  if (!g) return;
+  btn.dataset.play = g.id;
+  btn.innerHTML = `${ICON.play} <span class="tp-word">Play</span><span class="tp-name">&nbsp;${esc(g.title)}</span>`;
+  btn.setAttribute('aria-label', 'Play ' + g.title);
+  btn.hidden = false;
+})();
+
+// Make it obvious when the page is showing the editor's unsaved work.
+if (EDITOR_DRAFT) {
+  const pill = document.createElement('div');
+  pill.className = 'preview-pill';
+  pill.innerHTML = '<b>Preview</b> of your editor changes. Only you can see this. <a href="editor.html">Back to the editor</a>';
+  document.body.appendChild(pill);
+}
 document.getElementById('player-exit-icon').innerHTML = ICON.back;
 document.getElementById('player-pop').innerHTML = ICON.pop;
 

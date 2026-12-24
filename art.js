@@ -1205,7 +1205,113 @@ const Art = (() => {
     return s;
   };
 
+  /* ---- scene: Last of the Fallen ------------------------------------ */
+  /* The last lamplighter on the road out of a dark village: rooftops with one
+     window still lit, a dead lamp post, the lantern held out in front, and a
+     ghost familiar keeping close. Everything else is the night. */
+
+  const fallenScene = (w, h, focal, ns) => {
+    const rand = rng(7331);
+    const u = Math.max(4, Math.round(h * 0.016));
+    const ground = Math.round(h * 0.8);
+    const wide = w > h * 1.4;
+    const cx = Math.round(w * (wide ? 0.7 : focal));
+    let s = `<defs>
+      <linearGradient id="${ns}-lf-sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#020206"/>
+        <stop offset="60%" stop-color="#0b0d1d"/>
+        <stop offset="100%" stop-color="#1a1426"/>
+      </linearGradient>
+      <radialGradient id="${ns}-lf-glow">
+        <stop offset="0%" stop-color="#ffcf6a" stop-opacity="0.62"/>
+        <stop offset="45%" stop-color="#ff9a3c" stop-opacity="0.2"/>
+        <stop offset="100%" stop-color="#ff9a3c" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="${ns}-lf-ghost">
+        <stop offset="0%" stop-color="#9fe8ff" stop-opacity="0.5"/>
+        <stop offset="100%" stop-color="#9fe8ff" stop-opacity="0"/>
+      </radialGradient>
+    </defs>`;
+
+    s += R(0, 0, w, h, `url(#${ns}-lf-sky)`);
+
+    // A few cold stars, and a thin moon low on the far side from the lamplighter.
+    for (let i = 0; i < 70; i++) {
+      s += R(Math.floor(rand() * w), Math.floor(rand() * h * 0.55), 2, 2, '#c9d4ff',
+        ` opacity="${(0.12 + rand() * 0.4).toFixed(2)}" class="tw" style="animation-delay:${(rand() * 5).toFixed(2)}s"`);
+    }
+    const mx = Math.round(wide ? w * 0.24 : w * 0.22), my = Math.round(h * 0.17), mr = u * 3.4;
+    s += `<circle cx="${mx}" cy="${my}" r="${mr * 2.4}" fill="#e9e3cf" opacity="0.05"/>`;
+    s += `<circle cx="${mx}" cy="${my}" r="${mr}" fill="#e9e3cf"/>`;
+    s += `<circle cx="${mx + mr * 0.55}" cy="${my - mr * 0.25}" r="${mr * 0.92}" fill="#04050b"/>`;
+
+    // Far hills, then the village: pitched roofs, chimneys, every window dark but one.
+    for (let x = 0; x < w; x += u * 2) {
+      const hh = Math.round(h * 0.1 + Math.sin(x * 0.006) * h * 0.03 + Math.sin(x * 0.017) * h * 0.012);
+      s += R(x, ground - hh - h * 0.12, u * 2, hh + h * 0.12, '#0d0f1e');
+    }
+    let litDone = false;
+    for (let x = -u * 4; x < w; ) {
+      const bw = u * (7 + Math.floor(rand() * 6)), bh = u * (7 + Math.floor(rand() * 7));
+      const top = ground - bh;
+      if (Math.abs(x + bw / 2 - cx) > u * 10) {
+        s += R(x, top, bw, bh, '#07080f');
+        for (let r = 0; r < Math.ceil(bw / 2 / u); r++) s += R(x + r * u, top - r * u, bw - r * 2 * u, u, '#07080f');
+        if (rand() > 0.5) s += R(x + bw - u * 3, top - u * 4, u * 2, u * 4, '#07080f');
+        const wx = x + Math.round(bw / 2) - u, wy = top + u * 3;
+        const lit = !litDone && x > w * 0.02 && Math.abs(x - cx) > w * 0.25;
+        s += R(wx, wy, u * 2, u * 2, lit ? '#ffb347' : '#14172a');
+        if (lit) { s += `<rect x="${wx - u * 2}" y="${wy - u * 2}" width="${u * 6}" height="${u * 6}" fill="#ffb347" opacity="0.12" class="flick"/>`; litDone = true; }
+      }
+      x += bw + u * (1 + Math.floor(rand() * 3));
+    }
+
+    // The road.
+    s += R(0, ground, w, h - ground, '#0b0a12');
+    for (let i = 0; i < 40; i++) s += R(Math.floor(rand() * w), ground + Math.floor(rand() * (h - ground)), u, Math.max(2, u / 2), '#151320');
+
+    // A dead lamp post behind the lamplighter: this is the job.
+    const px = cx - u * 9;
+    s += R(px, ground - u * 22, u, u * 22, '#1b1b26') + R(px - u, ground - u, u * 3, u, '#1b1b26');
+    s += R(px - u * 3, ground - u * 22, u * 4, u, '#1b1b26') + R(px - u * 4, ground - u * 21, u * 3, u * 3, '#12121a') + R(px - u * 3.5, ground - u * 20.5, u * 2, u * 2, '#26263a');
+
+    // Lantern glow on the ground and the air.
+    const lx = cx + u * 4, ly = ground - u * 8;
+    s += `<ellipse cx="${lx}" cy="${ly}" rx="${u * 26}" ry="${u * 20}" fill="url(#${ns}-lf-glow)" class="flick"/>`;
+    s += `<ellipse cx="${cx}" cy="${ground + u}" rx="${u * 14}" ry="${u * 2}" fill="#ffb347" opacity="0.1"/>`;
+
+    // The lamplighter: hooded cloak, a face you cannot see, the lantern held out.
+    const cloak = '#2a2438', dark = '#16121f', trim = '#4a3d5e';
+    s += R(cx - u * 3, ground - u * 15, u * 6, u * 2, cloak);           // hood top
+    s += R(cx - u * 4, ground - u * 13, u * 8, u * 4, cloak);           // hood
+    s += R(cx - u * 2, ground - u * 12, u * 4, u * 3, '#050407');       // the dark inside the hood
+    s += R(cx - u * 1.2, ground - u * 11, u * 0.8, u * 0.8, '#ffcf6a', ' opacity="0.8"'); // eyes catching the light
+    s += R(cx + u * 0.4, ground - u * 11, u * 0.8, u * 0.8, '#ffcf6a', ' opacity="0.8"');
+    s += R(cx - u * 4, ground - u * 9, u * 8, u * 8, cloak);            // body
+    s += R(cx - u * 5, ground - u * 5, u * 10, u * 4, dark);            // cloak hem
+    s += R(cx - u * 4, ground - u * 9, u, u * 8, trim);
+    s += R(cx - u * 3, ground - u, u * 2, u, '#0c0a12') + R(cx + u, ground - u, u * 2, u, '#0c0a12'); // boots
+    s += R(cx + u * 3, ground - u * 8, u * 2, u * 2, cloak);            // arm out
+    s += R(cx + u * 4.5, ground - u * 10, u * 0.5, u * 2, '#6a5a3a');   // lantern handle
+    s += R(cx + u * 3.5, ground - u * 8, u * 2.5, u * 0.6, '#3a3020');
+    s += `<g class="flick">` + R(cx + u * 3.7, ground - u * 7.4, u * 2.1, u * 2.4, '#ffd27a') + R(cx + u * 4.3, ground - u * 6.9, u * 0.9, u * 1.4, '#fff6d8') + `</g>`;
+    s += R(cx + u * 3.5, ground - u * 5, u * 2.5, u * 0.6, '#3a3020');
+
+    // The familiar: a small ghost raven, pale and a little see-through.
+    const gx = cx - u * 6, gy = ground - u * 19;
+    s += `<g class="bob">`;
+    s += `<ellipse cx="${gx + u * 2}" cy="${gy + u * 2}" rx="${u * 6}" ry="${u * 5}" fill="url(#${ns}-lf-ghost)"/>`;
+    s += R(gx, gy + u, u * 4, u * 3, '#bfefff', ' opacity="0.75"') + R(gx + u * 3, gy, u * 2, u * 2, '#bfefff', ' opacity="0.75"');
+    s += R(gx + u * 5, gy + u * 0.6, u, u * 0.6, '#8fd8f0', ' opacity="0.8"');
+    s += R(gx - u * 2, gy + u * 1.4, u * 2, u, '#bfefff', ' opacity="0.5"') + R(gx + u, gy - u, u * 2, u, '#bfefff', ' opacity="0.5"');
+    s += R(gx + u * 3.6, gy + u * 0.5, u * 0.6, u * 0.6, '#04121a');
+    s += `</g>`;
+
+    return s;
+  };
+
   const SCENES = {
+    'last-of-the-fallen': fallenScene,
     'tunnel-volley': tunnelScene,
     'octant-vanguard': octantScene,
     'eyes': eyesScene,
@@ -1230,6 +1336,25 @@ const Art = (() => {
      it. Swap the `motif` name in games.js to change the shape. */
 
   const motifs = {
+    // A lantern, lit. Fits anything dark and hand-held.
+    lantern: (cx, cy, u, c) =>
+      R(cx - u * 0.5, cy - u * 9, u, u * 2, '#8a7a5a') +
+      R(cx - u * 3.5, cy - u * 7, u * 7, u, '#5a4d34') +
+      R(cx - u * 3.5, cy - u * 6, u, u * 8, '#5a4d34') +
+      R(cx + u * 2.5, cy - u * 6, u, u * 8, '#5a4d34') +
+      `<g class="flick">` + R(cx - u * 2.5, cy - u * 6, u * 5, u * 8, c) +
+      R(cx - u, cy - u * 4, u * 2, u * 4, '#fff6d8') + `</g>` +
+      R(cx - u * 4, cy + u * 2, u * 8, u, '#5a4d34'),
+
+    // A question mark: for a game nobody has seen yet.
+    mystery: (cx, cy, u, c) =>
+      R(cx - u * 3, cy - u * 9, u * 6, u * 2, c) +
+      R(cx + u * 3, cy - u * 7, u * 2, u * 3, c) +
+      R(cx - u * 5, cy - u * 7, u * 2, u * 2, c) +
+      R(cx + u, cy - u * 4, u * 2, u * 2, c) +
+      R(cx - u, cy - u * 2, u * 2, u * 3, c) +
+      R(cx - u, cy + u * 2.5, u * 2, u * 2, c),
+
     // RC Craze: a radio-controlled car, antenna and all.
     car: (cx, cy, u, c) =>
       R(cx - u * 5, cy - u * 2, u * 10, u * 3, c) +
@@ -1659,6 +1784,23 @@ const Art = (() => {
         </g>
       </svg>`;
     }
+    if (id === 'last-of-the-fallen') {
+      /* The lantern, lit, against the dark. */
+      return `<svg viewBox="0 0 ${s} ${s}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" aria-hidden="true">
+        <rect width="${s}" height="${s}" rx="10" fill="#08070e"/>
+        <circle cx="32" cy="36" r="20" fill="#ffb347" opacity="0.16"/>
+        <rect x="30" y="8" width="4" height="8" fill="#6a5a3a"/>
+        <rect x="22" y="16" width="20" height="4" fill="#4a3f2a"/>
+        <rect x="22" y="20" width="4" height="22" fill="#4a3f2a"/>
+        <rect x="38" y="20" width="4" height="22" fill="#4a3f2a"/>
+        <rect x="26" y="20" width="12" height="22" fill="#ffd27a"/>
+        <rect x="29" y="25" width="6" height="12" fill="#fff6d8"/>
+        <rect x="20" y="42" width="24" height="4" fill="#4a3f2a"/>
+        <rect x="24" y="46" width="16" height="3" fill="#2e271a"/>
+        <rect x="46" y="12" width="6" height="4" fill="#bfefff" opacity="0.6"/>
+        <rect x="50" y="9" width="4" height="4" fill="#bfefff" opacity="0.6"/>
+      </svg>`;
+    }
     if (id === 'the-13-dynasties') {
       return `<svg viewBox="0 0 ${s} ${s}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" aria-hidden="true">
         <rect width="${s}" height="${s}" rx="10" fill="#16321f"/>
@@ -1683,5 +1825,8 @@ const Art = (() => {
     </svg>`;
   };
 
-  return { hero, capsule, icon, demoHero, demoCapsule, demoIcon, text };
+  // The motif names, for the editor's "picture" dropdown on a coming-soon game.
+  const motifNames = Object.keys(motifs);
+
+  return { hero, capsule, icon, demoHero, demoCapsule, demoIcon, text, motifNames };
 })();

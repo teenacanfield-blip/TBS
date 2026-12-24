@@ -13,6 +13,7 @@
 # it. Add a line when you add a game that has its own ?v= markers.
 $pages = @(
     "index.html",
+    "editor.html",
     "the-13-dynasties/index.html",
     "ufo-caveman/game load up!.html",
     "roaminals/index.html",
@@ -36,14 +37,17 @@ foreach ($rel in $pages) {
     }
 
     $content = [System.IO.File]::ReadAllText($path, $utf8NoBom)
-    $match = [regex]::Match($content, '\?v=(\d+)')
+    $found = [regex]::Matches($content, '\?v=(\d+)')
 
-    if (-not $match.Success) {
+    if ($found.Count -eq 0) {
         Write-Host "skipped  $rel (no ?v= marker)" -ForegroundColor DarkGray
         continue
     }
 
-    $current = [int]$match.Groups[1].Value
+    # Go one past the HIGHEST marker on the page, not the first. If one file was
+    # bumped by hand ahead of the rest, starting from the first would leave that
+    # file's address unchanged and browsers would keep serving the old copy.
+    $current = ($found | ForEach-Object { [int]$_.Groups[1].Value } | Measure-Object -Maximum).Maximum
     $next = $current + 1
     $updated = [regex]::Replace($content, '\?v=\d+', "?v=$next")
     [System.IO.File]::WriteAllText($path, $updated, $utf8NoBom)
