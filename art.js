@@ -1828,5 +1828,8 @@ const Art = (() => {
   // The motif names, for the editor's "picture" dropdown on a coming-soon game.
   const motifNames = Object.keys(motifs);
 
-  return { hero, capsule, icon, demoHero, demoCapsule, demoIcon, text, motifNames };
+  // Whether an id has its own painted scene (a coming-soon game can use it).
+  const hasScene = (id) => Object.prototype.hasOwnProperty.call(SCENES, id);
+
+  return { hero, capsule, icon, demoHero, demoCapsule, demoIcon, text, motifNames, hasScene };
 })();

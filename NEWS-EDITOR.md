@@ -32,6 +32,12 @@ cannot touch the live site.
 | --- | --- |
 | **News** | Posts on the News tab, the three newest on the home page, and the News box on each game's page. |
 | **Coming soon** | The cards under **Coming next** on the home page. |
+
+A coming-soon game can also have a trailer. Put the video in `trailers/` and
+add `"trailer": "trailers/name.mp4"` (and a `"poster"` picture) to that game in
+`studio.js`; the editor keeps those lines when it saves. If that game is the
+featured one on the **Studio** tab, its trailer fills the big spot at the top of
+the home page.
 | **Studio** | The studio's name, motto and blurb, and which game gets the “New from…” label. |
 
 A post marked **Draft** is saved but stays off the site until you untick it.

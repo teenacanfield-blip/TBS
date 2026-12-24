@@ -831,7 +831,7 @@ git push</pre>
         <div class="ed-field"><label for="u-title">Name</label>
           <input type="text" id="u-title" data-u="title" value="${esc(d.title)}" maxlength="60"></div>
         <div class="ed-field"><label for="u-status">Badge</label>
-          <input type="text" id="u-status" data-u="status" value="${esc(d.status || '')}" list="ed-status-options" maxlength="24">
+          <input type="text" id="u-status" data-u="status" value="${esc(d.status || '')}" list="ed-status-options" maxlength="40">
           <datalist id="ed-status-options"><option value="In the works"><option value="Coming soon"><option value="Announced"><option value="Demo soon"><option value="Out next month"></datalist></div>
       </div>
       <div class="ed-field"><label for="u-tagline">One line</label>

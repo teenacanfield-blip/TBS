@@ -756,7 +756,9 @@ function postArt(p, tall) {
   const src = p.cover && NewsMark.safeUrl(p.cover, true);
   if (src) return `<img class="news-img" src="${esc(src)}" alt="" loading="lazy">`;
   if (p.game && byId(p.game)) return tall ? Art.capsule(p.game) : Art.hero(p.game);
-  const d = upcomingById(p.game) || { id: p.id, title: p.title, accent: '#ffb347', motif: 'lantern' };
+  const u = upcomingById(p.game);
+  if (u) return upcomingArt(u, !tall);
+  const d = { id: p.id, title: p.title, accent: '#ffb347', motif: 'lantern' };
   return tall ? Art.demoCapsule(d) : Art.demoHero(d);
 }
 
@@ -783,7 +785,68 @@ function newsCard(p) {
 function upcomingArt(d, wide) {
   const src = d.image && NewsMark.safeUrl(d.image, true);
   if (src) return `<img class="news-img" src="${esc(src)}" alt="" loading="lazy">`;
+  // A game that has its own painted scene (one that used to be playable here) keeps it.
+  if (Art.hasScene && Art.hasScene(d.id)) return wide ? Art.hero(d.id) : Art.capsule(d.id);
   return wide ? Art.demoHero(d) : Art.demoCapsule(d);
+}
+
+// A coming-soon game's trailer, if it has one: a video file in this folder.
+const trailerOf = (d) => (d && d.trailer && NewsMark.safeUrl(d.trailer)) || '';
+
+// Set when a trailer button sends you to the home page, so it plays once you land.
+let wantTrailer = null;
+
+// Play a trailer: in the big spot on the home page when it is the featured
+// game, otherwise in a box over the page.
+function playTrailer(id) {
+  const v = [...view.querySelectorAll('video[data-keep]')].find((x) => x.dataset.keep === id);
+  if (v) { v.scrollIntoView({ block: 'center', behavior: 'smooth' }); v.play().catch(() => {}); return; }
+  const d = upcomingById(id);
+  if (!d || !trailerOf(d)) return;
+  if (STUDIO_INFO.featured === id && route().name !== 'home') { wantTrailer = id; location.hash = '#/home'; return; }
+  const poster = d.poster && NewsMark.safeUrl(d.poster, true);
+  const box = document.createElement('div');
+  box.className = 'trailer-box';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', d.title + ' trailer');
+  box.innerHTML = `
+    <div class="trailer-box-inner">
+      <video src="${esc(trailerOf(d))}" ${poster ? `poster="${esc(poster)}"` : ''} controls autoplay playsinline></video>
+      <button class="btn trailer-close" type="button">Close</button>
+    </div>`;
+  const close = () => { box.remove(); removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('.trailer-close')) close(); });
+  addEventListener('keydown', onKey);
+  document.body.appendChild(box);
+  box.querySelector('.trailer-close').focus();
+}
+
+// The featured spot when the featured game is still coming: the trailer,
+// the date, and where it is going.
+function trailerHero(d) {
+  const src = trailerOf(d);
+  const poster = d.poster && NewsMark.safeUrl(d.poster, true);
+  const post = POSTS.find((p) => p.game === d.id);
+  const chips = Array.isArray(d.chips) && d.chips.length ? d.chips : [d.status || 'Coming soon'];
+  return `
+    <section class="hero trailer-hero" style="--game:${esc(d.accent || '#ffb347')};--game-ink:${esc(d.accentDark || '#05070b')}">
+      <div class="hero-art">
+        ${src ? `<video class="trailer" data-keep="${esc(d.id)}" src="${esc(src)}" ${poster ? `poster="${esc(poster)}"` : ''}
+          controls playsinline preload="metadata" aria-label="${esc(d.title)} trailer"></video>` : upcomingArt(d, true)}
+      </div>
+      <div class="hero-inner">
+        <span class="eyebrow">Coming soon from ${esc(STUDIO_INFO.name)}</span>
+        <h2>${esc(d.title)}</h2>
+        ${d.tagline ? `<p class="hero-when">${esc(d.tagline)}</p>` : ''}
+        ${d.blurb ? `<p class="hero-tag">${esc(d.blurb)}</p>` : ''}
+        <div class="chips">${chips.map((c, i) => `<span class="chip ${i === chips.length - 1 ? 'accent' : ''}">${esc(c)}</span>`).join('')}</div>
+        <div class="row" style="margin-top:6px">
+          ${src ? `<button class="btn play big" data-trailer="${esc(d.id)}">${ICON.play} Watch the trailer</button>` : ''}
+          ${post ? `<a class="btn big" href="#/news/${encodeURIComponent(post.id)}">Read the news</a>` : ''}
+        </div>
+      </div>
+    </section>`;
 }
 
 function upcomingCard(d) {
@@ -799,7 +862,8 @@ function upcomingCard(d) {
       <span class="card-tag">${esc(d.tagline || '')}</span>
       ${d.blurb ? `<p class="up-blurb">${esc(d.blurb)}</p>` : ''}
     </div>
-    <span class="btn card-btn soon-pill">${esc(d.status || 'Coming soon')}</span>
+    ${trailerOf(d) ? `<button class="btn play card-btn" data-trailer="${esc(d.id)}">${ICON.play} Trailer</button>`
+      : `<span class="btn card-btn soon-pill">${esc(d.status || 'Coming soon')}</span>`}
   </div>`;
 }
 
@@ -872,7 +936,10 @@ function viewPost(id) {
         </div>
       </div>` : u ? `
       <div class="panel post-game" style="--game:${esc(u.accent)}">
-        <div><b>${esc(u.title)}</b><span>${esc(u.status || 'Coming soon')} · ${esc(u.tagline || '')}</span></div>
+        <div><b>${esc(u.title)}</b><span>${esc(u.tagline || u.status || 'Coming soon')}</span></div>
+        ${trailerOf(u) ? `<div class="row" style="margin-left:auto">
+          <button class="btn play small" data-trailer="${esc(u.id)}">${ICON.play} Watch the trailer</button>
+        </div>` : ''}
       </div>` : ''}
     </article>
 
@@ -933,6 +1000,8 @@ function viewHome(q) {
   const pick = Math.min(featured, order.length - 1);
   const g = order[pick] || GAMES[0];
   const st = stats(g.id);
+  // A featured game that is still coming gets its trailer in the big spot instead.
+  const soon = !q && upcomingById(STUDIO_INFO.featured);
 
   const recent = GAMES
     .filter((x) => stats(x.id).last)
@@ -952,7 +1021,7 @@ function viewHome(q) {
       played ? `<b>${played}</b> played by you` : 'Free, in your browser',
     ])}
 
-    ${!order.length ? '' : `
+    ${soon ? trailerHero(soon) : !order.length ? '' : `
     <section class="hero" style="${accentVars(g)}">
       <div class="hero-art">${Art.hero(g.id)}</div>
       <div class="hero-inner">
@@ -1063,6 +1132,9 @@ function viewLibrary(q) {
 
 function viewGame(id) {
   const g = byId(id);
+  // A game that left the shelf for a store keeps its old link: it shows the trailer.
+  const soon = !g && upcomingById(id);
+  if (soon) return `<div class="wrap"><button class="back" data-back>${ICON.back} Back</button>${trailerHero(soon)}</div>`;
   if (!g) return empty('');
   const st = stats(g.id);
 
@@ -1397,6 +1469,7 @@ function render() {
   const r = route();
   const q = search.value.trim();
 
+  const keep = view.querySelector('video[data-keep]');
   view.innerHTML =
     r.name === 'game' ? viewGame(r.id) :
     r.name === 'news' ? viewNews(q, r.tag) :
@@ -1418,6 +1491,11 @@ function render() {
    * whole page jumps to the top bar on every navigation. */
   const onTab = document.querySelector('.tabs a.on');
   if (onTab) onTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
+  // Clicking around the page re-draws it; a trailer that is playing keeps playing.
+  const fresh = view.querySelector('video[data-keep]');
+  if (keep && fresh && keep.dataset.keep === fresh.dataset.keep) fresh.replaceWith(keep);
+  if (wantTrailer) { const id = wantTrailer; wantTrailer = null; playTrailer(id); }
 
   renderSidebar();
 
@@ -1547,6 +1625,9 @@ document.addEventListener('click', (e) => {
     render();
     return;
   }
+
+  const trailerBtn = e.target.closest('[data-trailer]');
+  if (trailerBtn) { playTrailer(trailerBtn.dataset.trailer); return; }
 
   const playBtn = e.target.closest('[data-play]');
   if (playBtn) { play(playBtn.dataset.play); return; }
@@ -1855,6 +1936,15 @@ document.getElementById('brand-text').innerHTML =
 (() => {
   const g = byId(STUDIO_INFO.featured);
   const btn = document.getElementById('top-play');
+  const soon = !g && upcomingById(STUDIO_INFO.featured);
+  if (soon && trailerOf(soon)) {
+    // Still coming: the button shows its trailer instead.
+    btn.dataset.trailer = soon.id;
+    btn.innerHTML = `${ICON.play} <span class="tp-word">Trailer</span><span class="tp-name">&nbsp;${esc(soon.title)}</span>`;
+    btn.setAttribute('aria-label', 'Watch the ' + soon.title + ' trailer');
+    btn.hidden = false;
+    return;
+  }
   if (!g) return;
   btn.dataset.play = g.id;
   btn.innerHTML = `${ICON.play} <span class="tp-word">Play</span><span class="tp-name">&nbsp;${esc(g.title)}</span>`;

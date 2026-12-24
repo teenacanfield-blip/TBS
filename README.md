@@ -4,8 +4,10 @@ The studio's website at thirstybearstudios.com: the games, the news, and what is
 coming next. It is also a launcher for the games, the shelf that Steam or the
 Xbox app would give you, except it is yours and it is free.
 
-The newest game, featured at the top of the home page, is **Last of the Fallen**
-(in `last-of-the-fallen/`). Every game is listed in `games.js`.
+The top of the home page is **Last of the Fallen**, which is coming to Steam on
+PC on March 26, 2027. It is no longer playable here: the home page shows its
+trailer (`trailers/last-of-the-fallen.mp4`) instead. Every game you can play is
+listed in `games.js`.
 
 Plain HTML, CSS and JavaScript. No build step, no dependencies, no image files.
 Every piece of cover art on the site is drawn in code by `art.js`.
@@ -101,8 +103,7 @@ nobody mistakes them for the real thing.
 
 Right now everything on the shelf is **Everyone** or **Everyone 10+**. The Teen
 and Adult tabs are there and empty — which is the honest answer, and means
-nothing needs building if that ever changes. Last of the Fallen is the darkest
-game here; if it should be **Teen**, change its `rating` in `games.js`.
+nothing needs building if that ever changes.
 
 ## Path gotcha
 
