@@ -1,5 +1,9 @@
 # Turning on the Community area
 
+> The Community tab was taken off the site on December 27, 2026: only Thirsty
+> Bear Studios games go here. The account and Google sign-in steps below still
+> apply to reviews.
+
 The Community tab is built and sitting in the site right now. Until the steps
 below are done it says so plainly and nothing else changes.
 

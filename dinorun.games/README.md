@@ -82,8 +82,8 @@ The hub has a tab named **dinorungames.co** (`#/dinorun`) that shows these
 games together. Only its label is that name; the folder stays `dinorun.games`
 so the games' addresses do not change.
 A finished one is a normal `games.js` entry with `collection: 'dinorun'` added;
-it stays in the Library as well. Laser’s Tag, Patrol Rush (the police chaser),
-Eyes and Flight Deck are in it. A game still being made goes in `DINORUN_SOON` at the
+it stays in the Library as well. Only Eyes is in it right now; the other games in
+this folder are off the list. A game still being made goes in `DINORUN_SOON` at the
 bottom of `games.js` (empty right now) and shows as a "Soon" card that cannot
 be opened. When one is done, give its entry `collection: 'dinorun'` and delete
 it from `DINORUN_SOON`.

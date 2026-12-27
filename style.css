@@ -514,23 +514,6 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing:
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 
-/* The "add another game" tile at the end of the library. */
-.card.add {
-  display: grid; place-items: center;
-  min-height: 320px;
-  padding: 24px;
-  background: transparent;
-  border: 2px dashed #d6d3cb;
-  box-shadow: none;
-  color: var(--text-mute);
-  text-align: center;
-}
-.card.add:hover { transform: none; border-color: var(--accent); box-shadow: none; }
-.card.add div { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.card.add b { font: 600 16px var(--font-display); color: var(--ink); }
-.card.add p { margin: 0; font-size: 13px; line-height: 1.5; }
-.card.add code { font-family: var(--mono); font-size: 12px; background: var(--panel-2); border-radius: 5px; padding: 1px 5px; }
-
 /* --------------------------------------------------------- feature card */
 
 /* The featured game: one wide white card, the art on the left in its own
@@ -939,39 +922,6 @@ kbd {
 .pbtn.ghost:hover { color: var(--ink); background: var(--panel-2); }
 .player-title { font: 600 13.5px var(--font-body); white-space: nowrap; }
 .player-clock { font: 700 13px/1 var(--mono); color: var(--accent-deep); min-width: 44px; }
-
-/* --------------------------------------------------------- community */
-
-.com-art { display: flex; align-items: center; justify-content: center; }
-.com-initial { font: 700 72px/1 var(--font-display); text-shadow: 0 4px 18px #0006; }
-
-.com-form { display: flex; flex-direction: column; gap: 10px; margin-bottom: 22px; }
-.com-lead { margin: 0 0 4px; color: var(--text-mute); font-size: 14px; max-width: 62ch; }
-.com-colour { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-dim); }
-.com-colour input[type="color"] { width: 46px; height: 32px; padding: 0; background: none; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
-
-.com-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.com-item {
-  padding: 14px 16px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--game, var(--line));
-  border-radius: 14px;
-}
-.com-item-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-.com-by { color: var(--text-mute); font-size: 13px; }
-.com-pill { padding: 2px 9px; border-radius: 999px; font: 600 12px/1.4 var(--font-body); }
-.com-pill.ok   { color: #0f6b3a; background: #e3f5ea; }
-.com-pill.no   { color: #9f1d23; background: #fde8e7; }
-.com-pill.wait { color: var(--text-mute); background: var(--panel-2); }
-.com-tag   { margin: 7px 0 0; color: var(--ink); font-size: 14px; }
-.com-blurb { margin: 5px 0 0; color: var(--text-mute); font-size: 14px; max-width: 70ch; }
-.com-link { margin: 7px 0 0; font-size: 13px; overflow-wrap: anywhere; }
-.com-link a { color: var(--text-mute); }
-.com-link a:hover { color: var(--accent-deep); }
-.com-note { margin: 8px 0 0; padding: 8px 11px; background: var(--panel-2); border-radius: 10px; color: var(--text-dim); font-size: 13.5px; }
-.com-actions { margin-top: 11px; gap: 8px; }
-.com-note-in { flex: 1 1 220px; min-width: 0; }
 
 /* ============================================================ studio & news */
 

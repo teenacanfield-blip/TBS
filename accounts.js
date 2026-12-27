@@ -199,7 +199,7 @@ const Accounts = (() => {
 
   function signInWithGoogle() {
     // Come back to the page they left from, minus any hash of our own.
-    const back = location.origin + location.pathname + '#/community';
+    const back = location.origin + location.pathname + '#/library';
     location.href =
       `${url}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(back)}`;
   }
@@ -224,7 +224,7 @@ const Accounts = (() => {
 
     // Wipe the tokens out of the address bar before anything can log or share
     // them, and hand the hash back to the router.
-    history.replaceState(null, '', location.pathname + '#/community');
+    history.replaceState(null, '', location.pathname + '#/library');
     return true;
   }
 
@@ -323,7 +323,7 @@ const Accounts = (() => {
     listReviews,
     postReview,
     deleteReview,
-    // Shared plumbing so community.js does not have to repeat the fetch,
+    // Shared plumbing so other pages do not have to repeat the fetch,
     // token-refresh and error-tidying logic.
     rest: (path, opts) => api(path, { headers: { Authorization: `Bearer ${key}` }, ...(opts || {}) }),
     restAuthed: authed,
