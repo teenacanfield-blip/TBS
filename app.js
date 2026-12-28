@@ -590,6 +590,12 @@ function upcomingArt(d, wide) {
 
 // A coming-soon game's trailer, if it has one: a video file in this folder.
 const trailerOf = (d) => (d && d.trailer && NewsMark.safeUrl(d.trailer)) || '';
+// A coming-soon game can carry a playable demo: "demo": "folder/" in studio.js.
+const demoOf = (d) => (d && d.demo && NewsMark.safeUrl(d.demo)) || '';
+function playDemo(id) {
+  const d = upcomingById(id);
+  if (d && demoOf(d)) play('demo:' + d.id, { title: d.title + ': Demo', url: demoOf(d), accent: d.accent || '#ffb347' });
+}
 
 // Set when a trailer button sends you to the home page, so it plays once you land.
 let wantTrailer = null;
@@ -640,7 +646,8 @@ function trailerHero(d) {
         ${d.blurb ? `<p class="hero-tag">${esc(d.blurb)}</p>` : ''}
         <div class="chips">${chips.map((c, i) => `<span class="chip ${i === chips.length - 1 ? 'accent' : ''}">${esc(c)}</span>`).join('')}</div>
         <div class="row" style="margin-top:6px">
-          ${src ? `<button class="btn play big" data-trailer="${esc(d.id)}">${ICON.play} Watch the trailer</button>` : ''}
+          ${demoOf(d) ? `<button class="btn play big" data-demo="${esc(d.id)}">${ICON.play} Play the demo</button>` : ''}
+          ${src ? `<button class="btn ${demoOf(d) ? '' : 'play '}big" data-trailer="${esc(d.id)}">${ICON.play} Watch the trailer</button>` : ''}
           ${post ? `<a class="btn big" href="#/news/${encodeURIComponent(post.id)}">Read the news</a>` : ''}
         </div>
       </div>
@@ -660,7 +667,8 @@ function upcomingCard(d) {
       <span class="card-tag">${esc(d.tagline || '')}</span>
       ${d.blurb ? `<p class="up-blurb">${esc(d.blurb)}</p>` : ''}
     </div>
-    ${trailerOf(d) ? `<button class="btn play card-btn" data-trailer="${esc(d.id)}">${ICON.play} Trailer</button>`
+    ${demoOf(d) ? `<button class="btn play card-btn" data-demo="${esc(d.id)}">${ICON.play} Play demo</button>`
+      : trailerOf(d) ? `<button class="btn play card-btn" data-trailer="${esc(d.id)}">${ICON.play} Trailer</button>`
       : `<span class="btn card-btn soon-pill">${esc(d.status || 'Coming soon')}</span>`}
   </div>`;
 }
@@ -735,8 +743,9 @@ function viewPost(id) {
       </div>` : u ? `
       <div class="panel post-game" style="--game:${esc(u.accent)}">
         <div><b>${esc(u.title)}</b><span>${esc(u.tagline || u.status || 'Coming soon')}</span></div>
-        ${trailerOf(u) ? `<div class="row" style="margin-left:auto">
-          <button class="btn play small" data-trailer="${esc(u.id)}">${ICON.play} Watch the trailer</button>
+        ${trailerOf(u) || demoOf(u) ? `<div class="row" style="margin-left:auto">
+          ${demoOf(u) ? `<button class="btn play small" data-demo="${esc(u.id)}">${ICON.play} Play the demo</button>` : ''}
+          ${trailerOf(u) ? `<button class="btn ${demoOf(u) ? 'ghost ' : 'play '}small" data-trailer="${esc(u.id)}">${ICON.play} Watch the trailer</button>` : ''}
         </div>` : ''}
       </div>` : ''}
     </article>
@@ -1358,6 +1367,9 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  const demoBtn = e.target.closest('[data-demo]');
+  if (demoBtn) { playDemo(demoBtn.dataset.demo); return; }
+
   const trailerBtn = e.target.closest('[data-trailer]');
   if (trailerBtn) { playTrailer(trailerBtn.dataset.trailer); return; }
 
@@ -1630,6 +1642,14 @@ document.getElementById('brand-text').innerHTML =
   const g = byId(STUDIO_INFO.featured);
   const btn = document.getElementById('top-play');
   const soon = !g && upcomingById(STUDIO_INFO.featured);
+  if (soon && demoOf(soon)) {
+    // Still coming, with a demo: the button plays the demo.
+    btn.dataset.demo = soon.id;
+    btn.innerHTML = `${ICON.play} <span class="tp-word">Demo</span><span class="tp-name">&nbsp;${esc(soon.title)}</span>`;
+    btn.setAttribute('aria-label', 'Play the ' + soon.title + ' demo');
+    btn.hidden = false;
+    return;
+  }
   if (soon && trailerOf(soon)) {
     // Still coming: the button shows its trailer instead.
     btn.dataset.trailer = soon.id;

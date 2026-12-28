@@ -11,7 +11,7 @@ const STUDIO = {
   "tagline": "Small studio. Big lanterns.",
   "about": [
     "We are a tiny independent studio making pixel-art games. Some of them you can play right here, in your browser, for free.",
-    "Our first big game, Last of the Fallen, is coming to Steam on PC on March 26, 2027. Watch the trailer above, and keep an eye on this page for more."
+    "Our first big game, Last of the Fallen, is coming to Steam on PC on March 26, 2027. Watch the trailer above, play the free demo of its first dungeon, and keep an eye on this page for more."
   ],
   "featured": "last-of-the-fallen"
 };
@@ -29,7 +29,9 @@ const UPCOMING = [
     "image": "",
     "trailer": "trailers/last-of-the-fallen.mp4",
     "poster": "trailers/last-of-the-fallen.jpg",
+    "demo": "last-of-the-fallen-demo/",
     "chips": [
+      "Free demo",
       "Steam",
       "PC",
       "March 26, 2027"
