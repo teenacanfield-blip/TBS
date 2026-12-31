@@ -8,8 +8,9 @@
  *
  * Page layout, also from Retro-Cave: a slim side bar of icons on the left (a
  * bar along the bottom on phones), a top bar with the lettering and search,
- * and pages made of shelves: a white header bar, then box-art tiles that
- * scroll sideways or wrap into a grid with the button on the right.
+ * and pages made of shelves: a plain heading, then wide tiles that wrap into
+ * a grid or scroll sideways. The featured game sits on a night-dark panel lit
+ * by a lantern, the one dark thing on the page.
  */
 
 :root {
@@ -37,12 +38,14 @@
   --shadow:    0 1px 2px #1c1c1e0a, 0 8px 28px #1c1c1e0f;
   --shadow-sm: 0 1px 2px #1c1c1e0d;
   --shadow-up: 0 2px 4px #1c1c1e0a, 0 18px 40px #1c1c1e1a;
+  --night:     #12131f;
+  --lantern:   #ffb347;
   --font-display: "Inter Tight", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-body:    "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --mono:      ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace;
   --topbar-h:  68px;
   --side-w:    96px;
-  --card-w:    204px;
+  --card-w:    340px;
   --ease:      cubic-bezier(.2, .7, .2, 1);
 }
 
@@ -167,6 +170,8 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing:
   background: var(--accent); color: #fff;
   font: 700 10.5px/1 var(--font-body);
 }
+
+#lib-count { background: var(--panel-3); color: var(--text-dim); }
 
 .side-powered {
   margin-top: auto;
@@ -309,7 +314,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing:
   letter-spacing: -0.045em;
   color: var(--ink);
 }
-.page-head h1 .w2 { color: var(--text-faint); }
+.page-head h1 .w2 { color: var(--text-faint); display: inline-block; }
 .page-head p { margin: 0; max-width: 64ch; font-size: 17px; color: var(--text-mute); }
 .page-head .row { margin-top: 20px; }
 .page-stats { display: flex; flex-wrap: wrap; align-items: center; margin-top: 14px; color: var(--text-mute); font-weight: 500; font-size: 14px; }
@@ -329,38 +334,22 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing:
 
 /* -------------------------------------------------------------- shelves */
 
-.shelf, .sec { margin-top: 30px; }
+.shelf, .sec { margin-top: 56px; }
 
-.shelf-head, .sec-head {
-  display: flex; align-items: center; gap: 12px;
-  margin-bottom: 14px;
-  padding: 9px 10px 9px 16px;
-  min-height: 52px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: var(--shadow-sm);
+.shelf-head {
+  display: flex; align-items: baseline; gap: 12px;
+  margin-bottom: 18px;
 }
-.shelf-ico { display: grid; place-items: center; color: var(--accent); }
-.shelf-ico svg { width: 17px; height: 17px; }
-.shelf-head h2, .sec-head h2, .sec-head h1 {
+.shelf-head h2 {
   margin: 0;
-  font: 700 13px/1.2 var(--font-body);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font: 600 28px/1.15 var(--font-display);
+  letter-spacing: -0.035em;
   color: var(--ink);
 }
-.shelf-count {
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  font: 600 12px/1.4 var(--font-body);
-  color: var(--text-mute);
-}
-.shelf-sub, .sec-head .sub { font-size: 13px; color: var(--text-mute); }
+.shelf-count { font: 600 15px/1 var(--font-body); color: var(--text-mute); }
+.shelf-sub { font-size: 14px; color: var(--text-mute); }
 .shelf-tools { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-.shelf-link { font: 600 13px var(--font-body); color: var(--text-mute); padding: 6px 4px; }
+.shelf-link { font: 600 14px var(--font-body); color: var(--text-mute); padding: 6px 4px; }
 .shelf-link:hover { color: var(--accent-deep); }
 .shelf-toggle {
   width: 34px; height: 34px;
@@ -390,25 +379,31 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing:
 .shelf-row::-webkit-scrollbar { height: 6px; }
 .shelf-row::-webkit-scrollbar-thumb { background: var(--accent); border: 0; border-radius: 999px; }
 .shelf-row::-webkit-scrollbar-track { background: var(--line-soft); border-radius: 999px; }
-.shelf-row.wide { --card-w: 330px; }
+.shelf-row.wide { --card-w: 360px; }
 
 /* The grid button: the same tiles, wrapped. */
 .shelf.open .shelf-row, .grid {
   display: grid;
   grid-auto-flow: row;
-  grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-w)), 1fr));
+  gap: 22px;
   overflow: visible;
   padding: 4px 0 0;
   margin: 0;
+}
+
+/* One or two tiles share the full width instead of huddling on the left. */
+@media (min-width: 761px) {
+  .shelf.open .shelf-row:has(> :nth-child(-n+2):last-child),
+  .grid:has(> :nth-child(-n+2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .shelf-filter { margin: 0 0 16px; }
 
 /* ---------------------------------------------------------------- cards */
 
-/* A box-art tile: the cover (with the name in pixel letters, like a real
-   box), the name again in plain type, then a black Play pill. */
+/* A game tile: the wide cover (with the name in pixel letters, like a real
+   box), the name and a line about it, then the small print and a Play pill. */
 .card {
   position: relative;
   display: flex; flex-direction: column;
@@ -427,7 +422,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing:
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 16 / 9;
   padding: 0; border: 0;
   border-radius: var(--radius);
   overflow: hidden;
@@ -440,24 +435,12 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing:
 
 /* The name on the cover. */
 .card-logo {
-  position: absolute; left: 12px; right: 12px; bottom: 40px;
+  position: absolute; left: 18px; right: 18px; bottom: 18px;
   color: #fff;
   pointer-events: none;
   filter: drop-shadow(0 2px 0 #0008);
 }
-.card-logo .pixtext { width: min(100%, var(--logo-w, 168px)); }
-
-/* Little labels on the bottom edge of the cover, like Retro-Cave's console tags. */
-.card-chips { position: absolute; left: 9px; bottom: 9px; right: 9px; display: flex; gap: 5px; pointer-events: none; }
-.card-chip {
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: #ffffffeb;
-  color: var(--ink);
-  font: 700 11px/1.3 var(--font-body);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.card-chips .rating-pill { background: #ffffffeb; }
+.card-logo .pixtext { width: min(70%, calc(var(--logo-w, 168px) * 1.35)); }
 
 .card-badge {
   position: absolute; top: 16px; left: 16px; z-index: 2;
@@ -486,22 +469,27 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing:
 .card-fav.on { color: var(--accent); }
 .card-fav .pxi { width: 14px; height: 14px; }
 
-.card-body { display: flex; flex-direction: column; gap: 2px; padding: 11px 6px 10px; min-width: 0; flex: 1; }
+.card-body { display: flex; flex-direction: column; gap: 4px; padding: 16px 12px 14px; min-width: 0; flex: 1; }
 .card-title {
-  font: 600 15px/1.3 var(--font-display);
-  letter-spacing: -0.01em;
+  font: 600 20px/1.25 var(--font-display);
+  letter-spacing: -0.025em;
   color: var(--ink);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.card-tag { font-size: 12.5px; color: var(--text-mute); line-height: 1.4; }
+.card-short {
+  margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--text-mute);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.card-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 6px 6px 12px; }
+.card-tag { font-size: 14px; color: var(--text-mute); line-height: 1.4; }
 .card-meta {
   display: flex; align-items: center; gap: 6px;
-  font-size: 12.5px; color: var(--text-mute);
+  font-size: 13.5px; color: var(--text-mute);
   white-space: nowrap; overflow: hidden;
 }
 .card-meta > span { overflow: hidden; text-overflow: ellipsis; }
 .card-meta .dot { width: 3px; height: 3px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
-.card-btn { width: 100%; margin-top: auto; padding: 9px 14px; font-size: 13.5px; }
+.card-btn { margin-left: auto; padding: 10px 20px; }
 
 /* A game still being made: a picture with a label, not something to press. */
 .card.soon .card-art { cursor: default; }
@@ -510,7 +498,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing:
 .soon-pill:hover { background: var(--panel-2); border-color: transparent; }
 .soon-pill:active { transform: none; }
 .up-blurb {
-  margin: 4px 0 0; font-size: 12.5px; color: var(--text-mute); line-height: 1.45;
+  margin: 4px 0 0; font-size: 14px; color: var(--text-mute); line-height: 1.45;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 
@@ -582,6 +570,25 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing:
   color: var(--accent-deep);
 }
 
+/* Night around the lamp: the trailer panel is dark, warmed from one corner. */
+.trailer-hero {
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  padding: 14px;
+  border-color: var(--night);
+  background: radial-gradient(90% 120% at 100% 0%, #ffb34738, transparent 60%), var(--night);
+  color: #fff;
+}
+.trailer-hero .hero-inner { padding: 24px 28px 24px 36px; }
+.trailer-hero .eyebrow, .trailer-hero .hero-when { color: var(--lantern); }
+.trailer-hero .eyebrow { line-height: 1.4; }
+.trailer-hero .hero-tag { color: #c9c8d3; }
+.trailer-hero .chip { background: #ffffff17; color: #e6e5ee; }
+.trailer-hero .chip.accent { background: #ffb3472b; color: #ffd08a; }
+.trailer-hero .btn { background: #ffffff14; border-color: #ffffff2e; color: #fff; box-shadow: none; }
+.trailer-hero .btn:hover { background: #ffffff26; border-color: #ffffff4d; }
+.trailer-hero .btn.play { background: var(--lantern); border-color: var(--lantern); color: #201405; }
+.trailer-hero .btn.play:hover { background: #ffc56f; border-color: #ffc56f; }
+
 /* A trailer opened from a card or a post: a box over the whole page. */
 .trailer-box {
   position: fixed; inset: 0; z-index: 80;
@@ -614,73 +621,6 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing:
   white-space: nowrap;
 }
 .chip.accent { background: var(--accent-soft); color: var(--accent-deep); font-weight: 600; }
-
-/* --------------------------------------------------------- age ratings */
-
-/* The boxed letter, the shape everyone already reads as an age rating. The
-   letter carries the meaning too, so nobody has to tell colours apart. */
-.rating-pill {
-  display: inline-grid; place-items: center;
-  min-width: 26px; height: 20px;
-  padding: 0 5px;
-  border: 1.5px solid var(--line);
-  border-radius: 5px;
-  background: #fff;
-  color: var(--text-mute);
-  font: 800 10.5px/1 var(--font-body);
-  letter-spacing: 0.02em;
-  flex: 0 0 auto;
-}
-.rating-pill.big { min-width: 48px; height: 42px; font-size: 17px; border-width: 2px; border-radius: 9px; }
-.rating-pill[data-rating="everyone"] { border-color: #138a4a; color: #138a4a; }
-.rating-pill[data-rating="e10"]      { border-color: #1d6fb8; color: #1d6fb8; }
-.rating-pill[data-rating="teen"]     { border-color: #b26100; color: #b26100; }
-.rating-pill[data-rating="adult"]    { border-color: #c0262d; color: #c0262d; }
-.rating-pill[data-rating="unrated"]  { border-color: #cfccc4; color: var(--text-mute); }
-
-.rating-tabs {
-  display: inline-flex; flex-wrap: wrap; gap: 2px;
-  padding: 4px;
-  margin-bottom: 22px;
-  background: var(--bg-2);
-  border-radius: 18px;
-}
-.rating-tab {
-  display: inline-flex; align-items: center; gap: 9px;
-  padding: 8px 14px;
-  border-radius: 14px;
-  color: var(--text-mute);
-  font: 500 14px var(--font-body);
-}
-.rating-tab:hover { color: var(--ink); }
-.rating-tab.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px #1c1c1e1f; }
-.rating-tab-count {
-  min-width: 22px; padding: 1px 7px;
-  border-radius: 999px;
-  background: #ffffffb0;
-  font-size: 12px; font-weight: 600; text-align: center;
-  color: var(--text-mute);
-}
-.rating-tab.on .rating-tab-count { background: var(--accent-soft); color: var(--accent-deep); }
-
-.rating-note {
-  display: flex; align-items: flex-start; gap: 16px;
-  margin-bottom: 26px;
-  padding: 18px 20px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-}
-.rating-note b { font-size: 15px; }
-.rating-note > div > span { font-size: 13px; color: var(--text-mute); }
-.rating-note p { margin: 6px 0 0; font-size: 14px; color: var(--text-dim); max-width: 62ch; }
-.panel .rating-note { margin-bottom: 0; border: 0; padding: 0; background: none; }
-
-@media (max-width: 620px) {
-  .rating-tab { padding: 8px 10px; gap: 7px; }
-  .rating-tab-label { display: none; }
-  .rating-tab.no-pill .rating-tab-label { display: inline; }
-}
 
 /* --------------------------------------------------------- detail page */
 
@@ -981,6 +921,16 @@ kbd {
 }
 .news-filter { margin-bottom: 22px; }
 
+/* A post with the row to itself: picture beside the words. */
+@media (min-width: 761px) {
+  .news-card.lead { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .news-card.lead .news-card-art { aspect-ratio: auto; min-height: clamp(240px, 24vw, 320px); }
+  .news-card.lead .news-card-art > * { position: absolute; inset: 0; }
+  .news-card.lead .news-card-body { justify-content: center; gap: 12px; padding: 24px 40px; }
+  .news-card.lead .news-title { font-size: clamp(24px, 2.6vw, 34px); line-height: 1.12; letter-spacing: -0.035em; }
+  .news-card.lead .news-sum { font-size: 16px; }
+}
+
 /* ---- one post ---- */
 .post { max-width: 780px; margin: 0 auto; }
 .post-art {
@@ -1055,6 +1005,7 @@ kbd {
 @media (max-width: 1100px) {
   .hero { grid-template-columns: 1fr; }
   .hero-art { min-height: 0; aspect-ratio: 16 / 8; }
+  .trailer-hero .hero-inner { padding: 26px 18px 18px; }
   .detail-hero .hero-art { min-height: 0; }
   .hero-inner { padding: 22px 18px 16px; }
   .cols { grid-template-columns: 1fr; }
@@ -1070,7 +1021,7 @@ kbd {
 
 /* Phones: the side bar becomes a bar of icons along the bottom. */
 @media (max-width: 760px) {
-  :root { --topbar-h: 58px; --card-w: 156px; }
+  :root { --topbar-h: 58px; --card-w: 290px; }
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .main-col { grid-row: 1; }
   .sidenav {
@@ -1096,21 +1047,20 @@ kbd {
   .page-head { margin: 14px 0 20px; }
   .page-head p { font-size: 15.5px; }
   .shelf-row { gap: 12px; }
-  .shelf-row.wide { --card-w: 270px; }
-  .shelf.open .shelf-row, .grid { gap: 12px; }
-  .shelf-head, .sec-head { padding: 8px 8px 8px 13px; min-height: 48px; flex-wrap: wrap; }
-  .shelf-head h2 { font-size: 12px; letter-spacing: 0.1em; }
+  .shelf, .sec { margin-top: 40px; }
+  .shelf-row.wide { --card-w: 290px; }
+  .shelf.open .shelf-row, .grid { gap: 16px; }
+  .shelf-head { margin-bottom: 14px; }
+  .shelf-head h2 { font-size: 23px; }
   .shelf-sub { display: none; }
   .card { padding: 6px 6px 8px; border-radius: 15px; }
   .card-art { border-radius: 10px; }
   .card-badge { top: 12px; left: 12px; }
-  .card-logo { left: 9px; right: 9px; bottom: 34px; }
-  .card-body { padding: 9px 4px 8px; }
-  .card-title { font-size: 14px; }
-  .card-genre, .card-meta .dot { display: none; }
-  .card-btn { padding: 8px 10px; font-size: 13px; }
-  .card-fav { opacity: 1; width: 28px; height: 28px; top: 11px; right: 11px; }
-  .up-blurb { display: none; }
+  .card-logo { left: 14px; right: 14px; bottom: 14px; }
+  .card-body { padding: 13px 8px 12px; }
+  .card-title { font-size: 18px; }
+  .card-foot { padding: 0 4px 4px 8px; }
+  .card-fav { opacity: 1; width: 36px; height: 36px; top: 11px; right: 11px; }
   .hero { border-radius: 20px; padding: 7px; }
   .hero-art { border-radius: 14px; }
   .stat-row { grid-template-columns: 1fr; }

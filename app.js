@@ -70,67 +70,6 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) =>
 
 const byId = (id) => GAMES.find((g) => g.id === id);
 
-/* --------------------------------------------------------- age ratings */
-
-/* Every game carries a `rating` id from the RATINGS list in games.js.
-   Anything that somehow does not comes back as Unrated rather than being
-   quietly waved through as Everyone — the safe way round for a label whose
-   whole job is telling a parent what is in a game. */
-
-const UNRATED = {
-  id: 'unrated', short: '?', label: 'Unrated', age: 'Not rated yet', min: -1,
-  blurb: 'Nobody has given this one a rating yet.',
-};
-
-const ratingOf = (entry) =>
-  RATINGS.find((r) => r.id === (entry && entry.rating)) || UNRATED;
-
-// Youngest first, which is the order the tabs run in.
-const ratingsInOrder = () => RATINGS.slice().sort((a, b) => a.min - b.min);
-
-// Everything on the shelf, as one list to filter.
-const everything = () => GAMES.map((g) => ({ kind: 'game', entry: g }));
-
-const atRating = (id) =>
-  id === 'all' ? everything() : everything().filter(({ entry }) => ratingOf(entry).id === id);
-
-// The little boxed letter, the shape everyone already reads as an age rating.
-const ratingPill = (entry, big) => {
-  const r = ratingOf(entry);
-  return `<span class="rating-pill${big ? ' big' : ''}" data-rating="${r.id}"
-    title="${esc(r.label)} — ${esc(r.age)}">${esc(r.short)}</span>`;
-};
-
-/* The rating with its reasons. Games and demos both get this — a demo is the
-   half of the shelf most likely to be handed to somebody without being looked
-   at first, so it is the half that needs the reasons most. */
-function ratingPanel(entry) {
-  const r = ratingOf(entry);
-  const notes = entry.ratingNotes || [];
-  return `
-    <div class="panel">
-      <h3>Age rating</h3>
-      <div class="rating-note">
-        ${ratingPill(entry, true)}
-        <div>
-          <b>${esc(r.label)}</b> · <span>${esc(r.age)}</span>
-          <p>${esc(r.blurb)}</p>
-        </div>
-      </div>
-      ${notes.length ? `
-        <div class="chips" style="margin-top:14px">
-          ${notes.map((n) => `<span class="chip">${esc(n)}</span>`).join('')}
-        </div>` : `
-        <p style="margin-top:14px;font-size:13px;color:var(--text-mute)">
-          Nothing in it worth flagging.
-        </p>`}
-      <p style="margin-top:12px;font-size:12px;color:var(--text-mute)">
-        Our own label, not an official ESRB or PEGI rating.
-        <a href="#/rated/${esc(r.id)}" style="color:var(--accent-deep);font-weight:600">See everything rated this</a>
-      </p>
-    </div>`;
-}
-
 /* --------------------------------------------------------------- reviews */
 
 /* Two modes, decided by whether supabase-config.js has been filled in.
@@ -387,7 +326,7 @@ function pageHead(w1, w2, lead, stats, extra) {
   </header>`;
 }
 
-/* Outline icons for the shelf header bars. */
+/* Outline icons for the shelves. */
 const SVG = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const SHELF_ICON = {
   play:  SVG('<path d="M8 5.5v13l10-6.5z"/>'),
@@ -410,11 +349,10 @@ function toggleShelf(id) {
   try { localStorage.setItem('tbs.shelves.v1', JSON.stringify([...openShelves])); } catch (e) {}
 }
 
-// The white header bar on top of a shelf or a section.
+// The heading on top of a shelf or a section.
 function shelfHead(o) {
   return `
     <div class="shelf-head">
-      <span class="shelf-ico">${SHELF_ICON[o.icon] || SHELF_ICON.games}</span>
       <h2>${title(o.label)}</h2>
       ${o.count != null ? `<span class="shelf-count">${o.count}</span>` : ''}
       ${o.sub ? `<span class="shelf-sub">${esc(o.sub)}</span>` : ''}
@@ -428,10 +366,11 @@ function shelfHead(o) {
     </div>`;
 }
 
-/* A shelf: the header bar, then tiles in one sideways-scrolling row. With an
+/* A shelf: the heading, then tiles in one sideways-scrolling row. With an
    `id` it gets the grid button; `grid: true` starts it as a grid outright. */
 function shelf(o, items) {
-  const open = o.grid || (o.id && openShelves.has(o.id));
+  // One to three tiles always sit in the grid: there is nothing to scroll to.
+  const open = o.grid || o.count <= 3 || (o.id && openShelves.has(o.id));
   return `
   <section class="shelf ${open ? 'open' : ''}" ${o.id ? `data-shelf="${o.id}"` : ''}>
     ${shelfHead(o)}
@@ -447,18 +386,17 @@ function logoWidth(str) {
   return Math.min(168, longest * 15);
 }
 
-/* A box-art tile. The cover (name in pixel letters on it, like a real box)
+/* A game tile. The wide cover (name in pixel letters on it, like a real box)
    opens the game's page; the black pill plays it. `opts.continue` swaps the
-   genre for when it was last played. */
+   description for when it was last played. */
 function card(g, opts = {}) {
   const st = stats(g.id);
   const name = fullTitle(g);
   return `
   <div class="card" style="${accentVars(g)}">
     <button class="card-art" data-go="${g.id}" aria-label="${esc(g.title)}: details">
-      ${Art.capsule(g.id)}
+      ${Art.hero(g.id)}
       <span class="card-logo" style="--logo-w:${logoWidth(name)}px">${pixTitle(name, 3, 12)}</span>
-      <span class="card-chips">${ratingPill(g)}<span class="card-chip">${esc(g.genres[0])}</span></span>
     </button>
     ${st.launches ? '' : '<span class="card-badge">New</span>'}
     <button type="button" class="card-fav ${st.favorite ? 'on' : ''}" data-fav="${g.id}"
@@ -466,11 +404,14 @@ function card(g, opts = {}) {
           aria-label="${st.favorite ? 'Unpin' : 'Pin'} ${esc(g.title)}">${ICON.star}</button>
     <div class="card-body">
       <b class="card-title" title="${esc(name)}">${esc(name)}</b>
+      ${opts.continue ? '' : `<p class="card-short">${esc(g.short)}</p>`}
+    </div>
+    <div class="card-foot">
       <span class="card-meta">${opts.continue
         ? `<span>${esc(lastPlayed(st.last))}</span><span class="dot"></span><span>${playtimeShort(st.seconds)}</span>`
-        : `<span class="card-genre">${esc(g.developer || '')}</span>${g.developer ? '<span class="dot"></span>' : ''}<span>${st.seconds ? playtime(st.seconds) : esc(g.released || 'Free')}</span>`}</span>
+        : `<span>${esc(g.genres[0])}</span><span class="dot"></span><span>${st.seconds ? playtime(st.seconds) : 'Free'}</span>`}</span>
+      <button type="button" class="btn play card-btn" data-play="${g.id}">${ICON.play} ${opts.continue ? 'Continue' : 'Play'}</button>
     </div>
-    <button type="button" class="btn play card-btn" data-play="${g.id}">${ICON.play} ${opts.continue ? 'Continue' : 'Play'}</button>
   </div>`;
 }
 
@@ -484,7 +425,7 @@ function soonCard(d) {
   <div class="card soon" style="--game:${d.accent};--game-ink:${d.accentDark}"
        role="img" aria-label="${esc(d.title)}, coming soon">
     <div class="card-art">
-      ${Art.demoCapsule(d)}
+      ${Art.demoHero(d)}
       <span class="card-logo" style="--logo-w:${logoWidth(d.title)}px">${pixTitle(d.title, 3, 12)}</span>
     </div>
     <span class="card-badge">Soon</span>
@@ -492,7 +433,7 @@ function soonCard(d) {
       <b class="card-title">${esc(d.title)}</b>
       <span class="card-tag">${esc(d.tagline)}</span>
     </div>
-    <span class="btn card-btn soon-pill">Coming soon</span>
+    <div class="card-foot"><span class="btn card-btn soon-pill">Coming soon</span></div>
   </div>`;
 }
 
@@ -565,9 +506,10 @@ function postAccent(p) {
   return g ? `--game:${g.accent};--game-ink:${g.accentDark || '#05070b'}` : '';
 }
 
-function newsCard(p) {
+// `lead` lays the picture beside the words, for when a post has the row to itself.
+function newsCard(p, lead) {
   return `
-  <a class="news-card" href="#/news/${encodeURIComponent(p.id)}" style="${postAccent(p)}">
+  <a class="news-card ${lead ? 'lead' : ''}" href="#/news/${encodeURIComponent(p.id)}" style="${postAccent(p)}">
     <span class="news-card-art">${postArt(p)}</span>
     <span class="news-card-body">
       <span class="news-meta">
@@ -658,7 +600,7 @@ function upcomingCard(d) {
   return `
   <div class="card soon up-card" style="--game:${esc(d.accent || '#7ce6ff')};--game-ink:${esc(d.accentDark || '#05070b')}">
     <div class="card-art">
-      ${upcomingArt(d)}
+      ${upcomingArt(d, true)}
       ${d.image ? '' : `<span class="card-logo" style="--logo-w:${logoWidth(d.title)}px">${pixTitle(d.title, 3, 12)}</span>`}
     </div>
     <span class="card-badge">${esc(d.status || 'Coming soon')}</span>
@@ -667,9 +609,9 @@ function upcomingCard(d) {
       <span class="card-tag">${esc(d.tagline || '')}</span>
       ${d.blurb ? `<p class="up-blurb">${esc(d.blurb)}</p>` : ''}
     </div>
-    ${demoOf(d) ? `<button class="btn play card-btn" data-demo="${esc(d.id)}">${ICON.play} Play demo</button>`
+    <div class="card-foot">${demoOf(d) ? `<button class="btn play card-btn" data-demo="${esc(d.id)}">${ICON.play} Play demo</button>`
       : trailerOf(d) ? `<button class="btn play card-btn" data-trailer="${esc(d.id)}">${ICON.play} Trailer</button>`
-      : `<span class="btn card-btn soon-pill">${esc(d.status || 'Coming soon')}</span>`}
+      : `<span class="btn card-btn soon-pill">${esc(d.status || 'Coming soon')}</span>`}</div>
   </div>`;
 }
 
@@ -697,7 +639,7 @@ function viewNews(q, tag) {
       ${tags.map((t) => `<a class="${t === tag ? 'on' : ''}" href="#/news/tag/${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}
     </div>` : ''}
 
-    ${list.length ? `<div class="news-list">${list.map(newsCard).join('')}</div>` : `
+    ${list.length ? `<div class="news-list">${list.map((p, i) => newsCard(p, i === 0 && !q)).join('')}</div>` : `
     <div class="empty">
       <b>${q ? `No news matches “${esc(q)}”` : 'No news yet'}</b>
       ${q ? 'Try a different search.' : 'This is where announcements and updates will go. Check back soon.'}
@@ -787,6 +729,7 @@ let genre = '';   // the All games filter on the home page; '' is everything
 function homeGenres() {
   const n = {};
   GAMES.forEach((g) => g.genres.forEach((x) => { n[x] = (n[x] || 0) + 1; }));
+  if (GAMES.length < 5) return []; // too few games to be worth filtering
   return Object.keys(n).filter((x) => n[x] > 1).sort((x, y) => n[y] - n[x]).slice(0, 7);
 }
 
@@ -837,7 +780,6 @@ function viewHome(q) {
         <h2>${title(fullTitle(g))}</h2>
         <p class="hero-tag">${esc(g.short)}</p>
         <div class="chips">
-          ${ratingPill(g)}
           ${g.genres.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}
           <span class="chip accent">Free</span>
         </div>
@@ -859,7 +801,7 @@ function viewHome(q) {
 
     ${q ? '' : shelf({ id: 'news', icon: 'news', label: 'Latest news', count: POSTS.length || null, wide: true,
         link: POSTS.length ? ['#/news', 'All news →'] : null },
-      POSTS.length ? POSTS.slice(0, 8).map(newsCard).join('')
+      POSTS.length ? POSTS.slice(0, 8).map((p) => newsCard(p, POSTS.length === 1)).join('')
         : '<div class="empty small" style="grid-column:1/-1"><b>News is on the way</b>Announcements and updates will show up here.</div>')}
 
     ${!q && COMING.length ? shelf({ id: 'coming', icon: 'soon', label: 'Coming next', count: COMING.length, sub: 'what we are making now' },
@@ -947,9 +889,8 @@ function viewGame(id) {
       <div class="hero-inner">
         <span class="eyebrow">${esc(g.developer)}</span>
         <h1>${title(fullTitle(g))}</h1>
-        <p class="hero-tag"><b style="color:var(--ink);font-weight:600">${esc(g.tagline)}.</b> ${esc(g.short)}</p>
+        <p class="hero-tag"><b style="color:var(--ink);font-weight:600">${esc(g.tagline.replace(/\.$/, ""))}.</b> ${esc(g.short)}</p>
         <div class="chips">
-          ${ratingPill(g)}
           ${g.genres.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}
           <span class="chip accent">Free</span>
         </div>
@@ -1023,10 +964,8 @@ function viewGame(id) {
             <dt>Released</dt><dd>${esc(g.released)}</dd>
             <dt>Price</dt><dd style="color:var(--accent-deep)">Free</dd>
             <dt>Runs in</dt><dd>Any browser</dd>
-            <dt>Age rating</dt><dd>${ratingPill(g)} ${esc(ratingOf(g).label)}</dd>
           </dl>
         </div>
-        ${ratingPanel(g)}
 
         <div class="panel">
           <h3>Features</h3>
@@ -1044,76 +983,6 @@ function viewGame(id) {
         </div>
       </div>
     </div>
-  </div>`;
-}
-
-/* -------------------------------------------------------- ratings view */
-
-/* One tab per age rating, plus All. */
-
-function ratingTabs(current) {
-  const tabs = [{ id: 'all', label: 'All', short: '' }, ...ratingsInOrder()];
-  return `<div class="rating-tabs" role="tablist">
-    ${tabs.map((r) => {
-      const n = atRating(r.id).length;
-      return `<a class="rating-tab ${r.id === current ? "on" : ""} ${r.short ? "" : "no-pill"}" data-rating="${r.id}"
-        role="tab" aria-selected="${r.id === current}" href="#/rated/${r.id}">
-        ${r.short ? `<span class="rating-pill" data-rating="${r.id}">${esc(r.short)}</span>` : ''}
-        <span class="rating-tab-label">${esc(r.label)}</span>
-        <span class="rating-tab-count">${n}</span>
-      </a>`;
-    }).join('')}
-  </div>`;
-}
-
-function viewRatings(q, which) {
-  const all = ratingsInOrder();
-  const current = which === 'all' || all.some((r) => r.id === which) ? which : 'all';
-  const meta = all.find((r) => r.id === current);
-
-  let list = atRating(current);
-  if (q) {
-    const t = q.toLowerCase();
-    list = list.filter(({ entry }) =>
-      (entry.title + ' ' + entry.tagline + ' ' + (entry.short || entry.blurb || ''))
-        .toLowerCase().includes(t));
-  }
-
-  const games = list.filter((x) => x.kind === 'game');
-
-  return `
-  <div class="wrap">
-    ${pageHead('Ratings.', 'What is in each game.',
-      'So you can tell at a glance whether a game suits whoever is about to play it. These are our own labels, not official ESRB or PEGI ones.',
-      [`<b>${everything().length}</b> games, labelled`])}
-
-    ${ratingTabs(current)}
-
-    ${meta ? `
-    <div class="rating-note">
-      ${ratingPill({ rating: meta.id }, true)}
-      <div>
-        <b>${esc(meta.label)}</b> · <span>${esc(meta.age)}</span>
-        <p>${esc(meta.blurb)}</p>
-      </div>
-    </div>` : ''}
-
-    ${!list.length ? `
-      <div class="empty">
-        <b>${q ? `Nothing rated ${esc(meta ? meta.label : current)} matches “${esc(q)}”`
-                : `Nothing is rated ${esc(meta ? meta.label : current)}`}</b>
-        ${q ? 'Try a different search, or another tab.'
-            : `Every game on the shelf so far is ${esc(all.filter((r) => atRating(r.id).length)
-                  .map((r) => r.label).join(' or '))}.`}
-      </div>` : `
-
-      ${games.length ? `
-      <section class="sec">
-        ${shelfHead({ icon: 'games', label: 'Games', count: games.length, sub: 'free · nothing to install' })}
-        <div class="grid">${games.map((x) => card(x.entry)).join('')}</div>
-      </section>` : ''}
-
-    `}
   </div>`;
 }
 
@@ -1241,14 +1110,12 @@ function route() {
   if (h === 'news') return { name: 'news' };
   if (h === 'library') return { name: 'library' };
   if (h === 'dinorun') return { name: 'dinorun' };
-  if (h.startsWith('rated/')) return { name: 'ratings', id: h.slice(6) };
-  if (h === 'rated' || h === 'ratings') return { name: 'ratings', id: 'all' };
   return { name: 'home' };
 }
 
 // Which top tab lights up for each view.
 const TAB_FOR = { game: 'library', library: 'library', news: 'news', post: 'news',
-                  dinorun: 'dinorun', ratings: 'ratings', home: 'home' };
+                  dinorun: 'dinorun', home: 'home' };
 
 function render() {
   const r = route();
@@ -1261,7 +1128,6 @@ function render() {
     r.name === 'post' ? viewPost(r.id) :
     r.name === 'library' ? viewLibrary(q) :
     r.name === 'dinorun' ? viewDinorun(q) :
-    r.name === 'ratings' ? viewRatings(q, r.id) :
     viewHome(q);
 
   // A dinorun.games title's own page keeps the Dinorun tab lit.
@@ -1288,7 +1154,7 @@ function render() {
    * came out identical and the back button gave no clue where it was going. */
   const named = r.name === 'game' ? byId(r.id) : r.name === 'post' ? postById(r.id) : null;
   const SECTION = {
-    library: 'Library', dinorun: 'dinorungames.co', ratings: 'Ratings', news: 'News',
+    library: 'Library', dinorun: 'dinorungames.co', news: 'News',
   };
   const where = named ? named.title : SECTION[r.name];
   document.title = where ? `${where} · ${STUDIO_INFO.name}`

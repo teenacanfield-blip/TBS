@@ -5,64 +5,11 @@
  * — is built from this list. See README.md in this folder for the walkthrough.
  */
 
-/* -------------------------------------------------------------- ratings */
-/* Age ratings, youngest first. Every game carries a `rating` id from
- * this list, and an optional `ratingNotes` saying *why* — a letter on its own
- * tells a parent nothing.
- *
- * `min` is the age the rating is aimed at; it is what the Ratings page sorts
- * by, so adding a rating in the middle later does not need any other change.
- *
- * Nothing here is an official ESRB or PEGI rating — those cost money and are
- * for boxed games. These are our own honest labels, in the shape people already
- * recognise.
- */
-const RATINGS = [
-  {
-    id: 'everyone',
-    short: 'E',
-    label: 'Everyone',
-    age: 'All ages',
-    min: 0,
-    blurb: 'Fine for anybody. No fighting worth the name, nothing frightening.',
-  },
-  {
-    id: 'e10',
-    short: '10+',
-    label: 'Everyone 10+',
-    age: '10 and up',
-    min: 10,
-    blurb:
-      'Cartoon scrapping, mild peril, the odd spooky corner. About what a ' +
-      'Saturday morning cartoon does.',
-  },
-  {
-    id: 'teen',
-    short: 'T',
-    label: 'Teen',
-    age: '13 and up',
-    min: 13,
-    blurb:
-      'Rougher violence, darker subjects, or language a younger player should ' +
-      'not meet yet.',
-  },
-  {
-    id: 'adult',
-    short: 'A',
-    label: 'Adult',
-    age: '18 and up',
-    min: 18,
-    blurb: 'Grown-ups only. Strong content of a kind children should not see.',
-  },
-];
-
 /* ---------------------------------------------------------------- games */
 
 const GAMES = [
   {
     id: 'roaminals',
-    rating: 'e10',
-    ratingNotes: ['Mild spooky themes', 'Cartoon battling'],
     title: 'Roaminals',
     suffix: '',
     tagline: 'Catch the hotel',
@@ -143,8 +90,6 @@ const GAMES = [
   {
     id: 'eyes',
     collection: 'dinorun',
-    rating: 'everyone',
-    ratingNotes: ['Cartoon jewel thief', 'Mildly spooky eyes — getting spotted just ends the round'],
     title: 'Eyes',
     suffix: '',
     tagline: 'Sneak past the eyes, steal the necklace, get back out.',
