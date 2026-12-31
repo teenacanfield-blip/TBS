@@ -13,13 +13,7 @@
 # it. Add a line when you add a game that has its own ?v= markers.
 $pages = @(
     "index.html",
-    "editor.html",
-    "the-13-dynasties/index.html",
-    "ufo-caveman/game load up!.html",
-    "roaminals/index.html",
-    "roaminals/art-book.html",
-    "octant-vanguard/index.html",
-    "tunnel-volley/index.html"
+    "editor.html"
 )
 
 # Read/write with explicit UTF-8 so accented and symbol characters survive.

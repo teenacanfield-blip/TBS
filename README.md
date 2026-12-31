@@ -5,9 +5,11 @@ coming next. It is also a launcher for the games, the shelf that Steam or the
 Xbox app would give you, except it is yours and it is free.
 
 The top of the home page is **Last of the Fallen**, which is coming to Steam on
-PC on March 26, 2027. It is no longer playable here: the home page shows its
-trailer (`trailers/last-of-the-fallen.mp4`) instead. Every game you can play is
-listed in `games.js`.
+PC on March 26, 2027. The home page shows its trailer
+(`trailers/last-of-the-fallen.mp4`) and nothing on the site is
+playable: the list in `games.js` is empty, so the Library and Dinorun tabs are
+hidden until a game is added there. The old games and the demo were deleted on
+2026-12-31; commit `43278f0` is the last one that has them.
 
 Plain HTML, CSS and JavaScript. No build step, no dependencies, no image files.
 Every piece of cover art on the site is drawn in code by `art.js`.
@@ -49,8 +51,9 @@ or between browsers, and clearing browser data resets it.
 
 1. Put the game in its own folder here, so nothing it does can touch the other
    games.
-2. Open `games.js` and copy one of the two entries.
-3. Change the fields. The ones that matter:
+2. Open `games.js` and add an entry to `GAMES`. Older entries are in the git
+   history if you want one to copy.
+3. Fill in the fields. The ones that matter:
 
 | Field | What it is |
 | --- | --- |

@@ -437,6 +437,9 @@ function soonCard(d) {
   </div>`;
 }
 
+const hasDinorun = () => GAMES.some((g) => g.collection === 'dinorun')
+  || (typeof DINORUN_SOON !== 'undefined' && DINORUN_SOON.length > 0);
+
 function viewDinorun(q) {
   const ready = GAMES.filter((g) => g.collection === 'dinorun');
   const soon = typeof DINORUN_SOON === 'undefined' ? [] : DINORUN_SOON;
@@ -705,6 +708,9 @@ function viewPost(id) {
    it, the "played" pill in the top bar and the featured-game button. */
 function renderSidebar() {
   document.getElementById('lib-count').textContent = GAMES.length;
+  // A section with nothing in it has no tab.
+  document.querySelector('.tabs [data-tab="library"]').hidden = !GAMES.length;
+  document.querySelector('.tabs [data-tab="dinorun"]').hidden = !hasDinorun();
 
   // News gets a badge while there is something from the last two weeks.
   const fresh = POSTS.filter((p) => {
@@ -716,6 +722,7 @@ function renderSidebar() {
   nc.hidden = !fresh;
 
   const played = GAMES.filter((g) => stats(g.id).launches).length;
+  document.getElementById('who').hidden = !GAMES.length;
   document.getElementById('who-text').innerHTML =
     played ? `<b style="color:var(--ink)">${played}</b> of ${GAMES.length} played` : `<b style="color:var(--ink)">Free</b> · plays in your browser`;
 }
@@ -742,14 +749,19 @@ function splitTagline(t) {
 function viewHome(q) {
   const list = filter(q);
 
-  if (q && !list.length) return empty(q);
+  // A search here also looks through the games still coming and the news.
+  const hit = (...s) => s.join(' ').toLowerCase().includes(q.toLowerCase());
+  const coming = q ? COMING.filter((d) => hit(d.title, d.tagline || '', d.blurb || '')) : COMING;
+  const posts = q ? POSTS.filter((p) => hit(p.title, p.summary || '', NewsMark.plain(p.body), p.tag || '')) : POSTS;
+
+  if (q && !list.length && !coming.length && !posts.length) return empty(q);
 
   // The studio's featured game leads, unless someone has picked another dot.
   const lead = list.findIndex((x) => x.id === STUDIO_INFO.featured);
   const order = lead > 0 ? [list[lead], ...list.filter((_, i) => i !== lead)] : list;
   const pick = Math.min(featured, order.length - 1);
-  const g = order[pick] || GAMES[0];
-  const st = stats(g.id);
+  const g = order[pick] || GAMES[0]; // undefined when the shelf is empty
+  const st = g ? stats(g.id) : {};
   // A featured game that is still coming gets its trailer in the big spot instead.
   const soon = !q && upcomingById(STUDIO_INFO.featured);
 
@@ -765,10 +777,10 @@ function viewHome(q) {
   return `
   <div class="wrap">
     ${q ? '' : pageHead(w1, w2, (STUDIO_INFO.about || [])[0] || '', [
-      `<b>${GAMES.length}</b> games`,
+      ...(GAMES.length ? [`<b>${GAMES.length}</b> game${GAMES.length === 1 ? '' : 's'}`] : []),
       `<b>${POSTS.length}</b> news post${POSTS.length === 1 ? '' : 's'}`,
       ...(COMING.length ? [`<b>${COMING.length}</b> coming next`] : []),
-      played ? `<b>${played}</b> played by you` : 'Free, in your browser',
+      ...(!GAMES.length ? [] : [played ? `<b>${played}</b> played by you` : 'Free, in your browser']),
     ])}
 
     ${soon ? trailerHero(soon) : !order.length ? '' : `
@@ -799,13 +811,13 @@ function viewHome(q) {
     ${recent.length && list.length && !q ? shelf({ id: 'continue', icon: 'play', label: 'Continue playing', count: recent.length },
       recent.map((x) => card(x, { continue: true })).join('')) : ''}
 
-    ${q ? '' : shelf({ id: 'news', icon: 'news', label: 'Latest news', count: POSTS.length || null, wide: true,
+    ${q && !posts.length ? '' : shelf({ id: 'news', icon: 'news', label: q ? 'News' : 'Latest news', count: posts.length || null, wide: true,
         link: POSTS.length ? ['#/news', 'All news →'] : null },
-      POSTS.length ? POSTS.slice(0, 8).map((p) => newsCard(p, POSTS.length === 1)).join('')
+      posts.length ? posts.slice(0, 8).map((p) => newsCard(p, posts.length === 1)).join('')
         : '<div class="empty small" style="grid-column:1/-1"><b>News is on the way</b>Announcements and updates will show up here.</div>')}
 
-    ${!q && COMING.length ? shelf({ id: 'coming', icon: 'soon', label: 'Coming next', count: COMING.length, sub: 'what we are making now' },
-      COMING.map(upcomingCard).join('')) : ''}
+    ${coming.length ? shelf({ id: 'coming', icon: 'soon', label: 'Coming next', count: coming.length, sub: 'what we are making now' },
+      coming.map(upcomingCard).join('')) : ''}
 
     ${list.length ? shelf({
         icon: 'games', label: q ? 'Games' : 'All games', count: shown.length, grid: true,
@@ -828,7 +840,7 @@ function viewHome(q) {
         ${(STUDIO_INFO.about || []).map((p) => `<p>${esc(p)}</p>`).join('')}
         <div class="row">
           <a class="btn play" href="#/news">Read the news</a>
-          <a class="btn" href="#/library">Every game</a>
+          ${GAMES.length ? '<a class="btn" href="#/library">Every game</a>' : ''}
         </div>
       </div>
     </section>`}
@@ -877,7 +889,10 @@ function viewGame(id) {
   // A game that left the shelf for a store keeps its old link: it shows the trailer.
   const soon = !g && upcomingById(id);
   if (soon) return `<div class="wrap"><button class="back" data-back>${ICON.back} Back</button>${trailerHero(soon)}</div>`;
-  if (!g) return empty('');
+  if (!g) {
+    return `<div class="wrap"><button class="back" data-back>${ICON.back} Back</button>
+      <div class="empty"><b>That game is not here</b>It has been taken off the site. <a href="#/home">See what we are making</a>.</div></div>`;
+  }
   const st = stats(g.id);
 
   return `
@@ -989,7 +1004,7 @@ function viewGame(id) {
 function empty(q) {
   return `<div class="wrap"><div class="empty">
     <b>Nothing matches “${esc(q)}”</b>
-    There are only ${GAMES.length} games on the shelf so far.
+    Try a different search.
   </div></div>`;
 }
 
@@ -1108,8 +1123,8 @@ function route() {
   if (h.startsWith('news/tag/')) return { name: 'news', tag: decodeURIComponent(h.slice(9)) };
   if (h.startsWith('news/')) return { name: 'post', id: decodeURIComponent(h.slice(5)) };
   if (h === 'news') return { name: 'news' };
-  if (h === 'library') return { name: 'library' };
-  if (h === 'dinorun') return { name: 'dinorun' };
+  if (h === 'library' && GAMES.length) return { name: 'library' };
+  if (h === 'dinorun' && hasDinorun()) return { name: 'dinorun' };
   return { name: 'home' };
 }
 
